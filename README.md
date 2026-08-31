@@ -1,1 +1,67 @@
 # sg-respiratory-risk-forecast
+
+# Respiratory Illness Risk Forecasting from Environmental Data
+
+Forecasting weekly URTI (respiratory illness) attendance risk in Singapore from weather and air quality data, translated into a risk tier.
+
+**Status:** 🚧 In progress (started Aug 2026)
+
+## Why this project
+
+Environmental conditions (rainfall, humidity, air quality) are known contributing risk factors for respiratory illness transmission and severity, but the relationship in tropical climates like Singapore's is less studied and less clean than in temperate countries with distinct flu seasons. This project explores whether environmental drivers carry a usable predictive signal, and what that signal could mean for downstream healthcare capacity or insurance risk planning.
+
+This isn't a claim that weather *causes* illness. It's a model of one contributing, forecastable risk factor among several as discussed in [Limitations](#limitations).
+
+## What it does
+
+1. **Extracts** daily weather and PSI/air quality data (NEA APIs) and weekly URTI attendance data (MOH Weekly Infectious Disease Bulletin)
+2. **Stores** it in a SQLite database, joined by date/week
+3. **Forecasts** next-week URTI attendance / spike probability using engineered lag features
+4. **Translates** the forecast into an risk figure
+5. **Visualizes** all of the above in an interactive dashboard
+
+## Tech stack
+
+- **Extraction:** Python, `requests`
+- **Storage:** SQLite
+- **Analysis/modeling:** pandas, scikit-learn
+- **Dashboard:** Streamlit
+- **Data sources:** [NEA (weather/PSI)](https://www.nea.gov.sg), [data.gov.sg](https://data.gov.sg), MOH Weekly Infectious Disease Bulletin
+
+## Background
+
+Weather and air quality don't cause infection directly — the virus does. But they're documented contributing factors to transmission and susceptibility, even in Singapore's tropical climate where seasonal patterns are less pronounced than in temperate countries:
+
+- Rainfall was associated with a rise in influenza A cases about 3 weeks later, in a study of paediatric patients in Singapore (Tan et al., *Science of the Total Environment*, 2022 — [ScienceDirect](https://www.sciencedirect.com/science/article/pii/S0013935122017807). 
+- Absolute humidity was linked to a substantially higher subsequent risk of influenza B infection in the same study.
+- Nitrogen dioxide, an air pollution marker (related to PSI), was associated with more influenza B cases.
+- A broader systematic review of climate and health research in Singapore found consistent positive associations between rainfall/humidity and several respiratory illnesses, alongside inconsistent effects for other pollutants (Lee et al., *The Lancet Regional Health – Western Pacific*, 2023 — [full text](https://www.thelancet.com/journals/lanwpc/article/PIIS2666-6065(23)00265-1/fulltext)).
+
+
+## Setup
+
+```bash
+git clone <repo-url>
+cd <repo-name>
+python3 -m venv venv
+source venv/bin/activate 
+pip install -r requirements.txt
+```
+
+*(Full run instructions will be added as each pipeline stage is completed.)*
+
+## Data sources
+
+- NEA real-time and historical weather/PSI API — no key required
+- MOH Weekly Infectious Disease Bulletin — public health surveillance data
+- *(links and citation details to be added)*
+
+## Limitations
+
+- Environmental factors are one of several drivers of respiratory illness incidence — population immunity, circulating strains, and vaccination rates are not modeled here.
+- The cost/capacity translation relies on a documented public assumption rather than actual insurance claims data, which isn't publicly available in Singapore.
+- Tropical climates show weaker, less consistent weather-illness relationships than temperate regions with clear flu seasons — model performance is expected to reflect this.
+
+## Author
+
+Anna Yu - Data science student exploring risk forecasting, open to internship opportunities
