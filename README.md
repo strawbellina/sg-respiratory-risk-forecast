@@ -50,16 +50,15 @@ pip install -r requirements.txt
 
 *(Full run instructions will be added as each pipeline stage is completed.)*
 
-## Data sources
+**Weather / PSI** — NEA real-time and historical data via [data.gov.sg](https://data.gov.sg), no API key required:
+- [PSI](https://data.gov.sg/datasets?formats=API&resultId=d_fe37906a0182569d891506e815e819b7)
+- [Rainfall](https://data.gov.sg/datasets?formats=API&resultId=d_6580738cdd7db79374ed3152159fbd69)
+- [Air temperature](https://data.gov.sg/datasets?formats=API&resultId=d_66b77726bbae1b33f218db60ff5861f0)
+- [Relative humidity](https://data.gov.sg/datasets?formats=API&resultId=d_2d3b0c4da128a9a59efca806441e1429)
 
-- NEA real-time and historical weather/PSI API — no key required
-API: https://data.gov.sg/datasets?formats=API&resultId=d_fe37906a0182569d891506e815e819b7 
-Rainfall: https://data.gov.sg/datasets?formats=API&resultId=d_6580738cdd7db79374ed3152159fbd69
-Air temperature: https://data.gov.sg/datasets?formats=API&resultId=d_66b77726bbae1b33f218db60ff5861f0
-Relative humidity: https://data.gov.sg/datasets?formats=API&resultId=d_2d3b0c4da128a9a59efca806441e1429
-
-- MOH Weekly Infectious Disease Bulletin — public health surveillance data
-- *(links and citation details to be added)*
+**Respiratory illness (Acute URTI)** — Weekly Infectious Disease Bulletin, Communicable Diseases Agency (CDA), Singapore:
+- [2026 bulletins](https://www.cda.gov.sg/resources/weekly-infectious-diseases-bulletin-2026/)
+- [2025 bulletins](https://www.cda.gov.sg/resources/weekly-infectious-diseases-bulletin-2025/)
 
 ## Limitations
 
