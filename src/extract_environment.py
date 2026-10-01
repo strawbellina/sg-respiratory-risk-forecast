@@ -205,5 +205,5 @@ if __name__ == "__main__":
     # otherwise the JOIN in weather_psi will silently drop any day missing from one table.
     build_aggregates(conn)
     
-conn.execute("SELECT COUNT(*) FROM weather_psi").fetchone()
-conn.close()
+    conn.execute("SELECT COUNT(*) FROM weather_psi").fetchone()
+    conn.close()

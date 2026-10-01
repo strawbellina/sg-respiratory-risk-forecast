@@ -23,17 +23,39 @@ WHERE date = ?`) (line 130) to skip dates already present before making an API c
 without data loss or duplicate work - important given the 365-day range and
 rate-limited API.
 
-### Accepted gap: 1 missing day of data
+### Resolved: 1 missing day of data
 `raw_temperature` is missing data for [2026-04-03] due to a failed API fetch during
-backfill that wasn't manually retried. As a result, the final joined `weather_psi`
-table has 365 rows instead of 366 (as inner JOIN drops any date missing from
-any one of the four source tables). Decided this single-day gap out of a
-365-day dataset wasn't worth the time to manually patch — noted here and in
-the README's limitations section instead.
-
+backfill that wasn't manually retried. Re-running the backfill
+(which skips completed days) filled the gap, so `weather_psi` now has 366 rows
+with full coverage.
 ### Schema
 Four raw tables (`raw_psi`, `raw_rainfall`, `raw_temperature`, `raw_humidity`),
 each with `(date, timestamp, value)` and a composite primary key on
 `(date, timestamp)`. Daily aggregates (`daily_psi`, `daily_rainfall`, etc.) are
 rebuilt from raw tables via `build_aggregates()`, then joined into a single
 `weather_psi` table (one row per date), the table Week 3 & 4 work will build on.
+
+# Week 3 (Sep 14 – Sep 20): URTI Data Cleaning (notebooks/URTI-data-cleaning.ipynb)
+
+### Decision: use CDA weekly bulletins, not an API
+MOH's Weekly Infectious Disease Bulletin is now published by the Communicable
+Diseases Agency (CDA) as one Excel file per year, not a clean API. Downloaded the 2025
+and 2026 bulletins and kept only the "Acute Upper Respiratory Tract infections"
+column.
+
+### Decision: parse the week range into week_start / week_end
+The bulletin stores each week as a single string ("dd/mm/yyyy - dd/mm/yyyy").
+Split it on " - " and parsed both halves into proper dates, so the Week 4 SQL
+JOIN can use `BETWEEN week_start AND week_end`.
+
+### Decision: combine 2025 and 2026 files, then trim to the weather window
+Concatenated the two yearly files, then kept only weeks that overlap the
+weather data range (2025-09-09 to 2026-09-09). The overlap rule keeps the two
+edge weeks, which are only partly covered by weather data. Week 4 handles
+these by filtering on days of coverage.
+
+### Decision: store as urti_cases in the same SQLite database
+Wrote the cleaned table to `data/environment.db` with `if_exists="replace"`,
+so the notebook can be rerun safely without duplicating rows. Dates are saved
+as Python date objects, which pandas writes as ISO text (YYYY-MM-DD), which is
+what the Week 4 `BETWEEN` comparison relies on.
