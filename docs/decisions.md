@@ -59,3 +59,64 @@ Wrote the cleaned table to `data/environment.db` with `if_exists="replace"`,
 so the notebook can be rerun safely without duplicating rows. Dates are saved
 as Python date objects, which pandas writes as ISO text (YYYY-MM-DD), which is
 what the Week 4 `BETWEEN` comparison relies on.
+
+# Week 4 (Sep 21 – Sep 27): Weekly merge, EDA & history extension (src/merge_weekly.py, notebooks/02-eda-weekly-data.ipynb)
+
+### Finding: one year of data was too weak to answer the question
+The first EDA used 51 weeks (Sep 2025 – Sep 2026). Temperature and PSI looked strongly correlated with URTI
+(temperature about −0.49 at lags 2–3), but both were negative at every lag and collapsed to near zero after
+taking week-to-week differences, so they reflected shared seasonal drift rather than a lagged effect. Only humidity
+and rainfall showed a weak positive hint at about 3 weeks. With one year, each season appeared once, so seasonal
+patterns couldn't be separated from one-off infection waves, and calendar effects were inconsistent
+(URTI fell during the March and June breaks but rose during the December break).
+
+### Decision: extend the history back to Jan 2023
+Extended both datasets to start in Jan 2023, roughly 3.5 years. Started at 2023 rather than earlier to avoid the
+2020–2022 COVID years, which would distort the URTI series. Considered downloading data.gov.sg's yearly historical
+CSVs instead, but stuck with the existing API backfill: it was already resume-safe, so extending it only meant
+changing `start_date` and letting it run (with `caffeinate -i` to stop the laptop sleeping). URTI was extended by
+loading the 2023–2026 CDA bulletins with one `load_bulletin(year)` function and concatenating them.
+
+### Accepted gap: missing and incomplete source days
+Backfill coverage checks against the expected 1,348 days (2023-01-01 to 2026-09-09) found:
+- 2–9 Jan 2023 missing from PSI, temperature and humidity, with rainfall and PSI also sparse on 1 Jan. Since
+  independent datasets fail on the same dates, this is most likely a gap at the source, not a script error.
+- 21 PSI days missing in total, mostly in Apr–May 2023.
+- Some rainfall days with far fewer or far more readings than the expected 288 per day.
+
+Weeks containing a missing day are dropped automatically by the inner join plus the `= 7` filter, leaving
+182 complete weeks (2023-01-15 to 2026-09-05). The odd rainfall reading counts are noted here; the rainfall
+correlations were checked and are robust to the extreme week, but the individual days were not corrected.
+
+### Finding: the weather signal survives with more data
+With 182 weeks, temperature (−0.50 at lag 2), humidity (+0.45 at lag 1) and rainfall (+0.25) correlate with URTI
+1–2 weeks later. Unlike the one-year sample, about ±0.2 survives differencing at lag 1 for all three, so the
+signal is smaller than the raw correlations suggest but not purely seasonal. Pearson and Spearman agree within 0.04,
+and removing the 312 mm rainfall week changes rainfall correlations by 0.01 at most. URTI's own lag-1
+autocorrelation is 0.81, and a naive "same as last week" forecast has MAE 131 versus 220 for the overall mean,
+which sets the benchmark for modelling.
+
+### Decision: exclude PSI and hold out the Oct 2026 haze
+PSI shows no association at any lag, but the period has no haze (weekly max PSI 93), so the effect at unhealthy
+levels can't be tested. PSI is excluded from the model. The haze episode from late Sep/Oct 2026 is held out as a
+case study: the model is trained on pre-haze data, and its forecast errors in haze weeks are compared with normal
+test-set errors. A haze week is defined in advance as any week with a day of 24-hour PSI above 100.
+
+### Decision: school holiday feature from MOE calendars
+Built `school_closed_days` (closed weekdays per week, 0–5) from MOE's yearly press releases for 2023–2026, using the
+primary/secondary calendar and excluding Children's Day (primary only). Mid-year and short breaks average 11–13%
+below term time, but year-end breaks are higher, likely because the Dec–Jan seasonal rise outweighs the closure
+effect. Seasonal terms and `school_closed_days` will both go into the model to separate the two.
+
+### Limitations
+- **Modest signal:** correlations of about ±0.2 after differencing are suggestive, not proof, especially given
+  about 35 comparisons tested.
+- **Weeks aren't independent:** with lag-1 autocorrelation of 0.81, the 182 weeks carry less independent
+  information than their count suggests.
+- **Weather and season overlap:** cool, humid weeks cluster in Dec–Jan, URTI's seasonal peak, so their effects are
+  hard to separate even with 3.5 years.
+- **No haze in the training data:** the model can't learn PSI effects at unhealthy levels.
+- **Target is attendances, not infections:** URTI is the bulletin's average daily polyclinic attendances, which
+  also reflect care-seeking behaviour (e.g. fewer visits during school holidays), not just illness.
+- **Unobserved drivers:** circulating virus strains and population immunity aren't in the data and likely explain
+  much of the variation.
