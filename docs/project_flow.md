@@ -18,52 +18,64 @@ This project explores whether environmental drivers — rain, humidity, PSI/haze
  
 **Week 4 (Sep 21 – Sep 27):** Merge both datasets into one table by week, do first-pass EDA. Specifically looking for lag effects — does PSI or rainfall a few weeks back predict a URTI bump now, rather than same-week correlation.
  
-> **Checkpoint:** by the end of week 4 I should have one clean merged dataset and a couple of plots that at least hint at a relationship. If there's genuinely nothing there, better to catch it now and rethink than to find out in week 10.
+> **Checkpoint:** met — one clean merged dataset and plots that hint at a relationship.
  
-**On SQL:** using SQLite with `weather_psi` and `urti_cases` tables rather than flat CSVs. Extraction script does `INSERT`s, and the week 4 merge is a SQL `JOIN` rather than a pandas merge — partly for good practice, partly because "I built a SQL pipeline" is a much better answer in an interview than "I read two CSVs into pandas." Budgeting an extra hour or two most weeks for this so it doesn't eat into the rest of the work.
- 
+**On SQL:** using SQLite with `weather_psi` and `urti_cases` tables rather than flat CSVs. Extraction script does `INSERT`s, and the week 4 merge is a SQL `JOIN` rather than a pandas merge. 
 ---
  
-## Phase 2: Modeling (Weeks 5–8)
+## Revised timeline (updated Oct 11)
  
-**Week 5 (Sep 28 – Oct 4):** Feature engineering — lag features, rolling averages. Committing this as its own step since it's the part I'll actually want to explain later.
+Behind schedule by about two weeks and short on time due to coursework, so the remaining work runs at **2 hours a week** until late November, followed by a focused sprint after that.
  
-**Week 6 (Oct 5 – Oct 11):** Chronological train/test split, baseline model (logistic or linear regression). Not chasing accuracy yet, just want the pipeline running start to finish.
+Rules for the 2-hour weeks:
+- One task, one commit per week.
+- If a task runs over 2 hours, stop and carry the rest to the next week rather than eating into coursework.
+- Start each session by reading the last commit message.
  
-**Week 7 (Oct 12 – Oct 18):** Evaluate the baseline, try something stronger (random forest probably), light tuning. Keeping evaluation simple — MAE/RMSE, or precision/recall if I end up framing it as spike detection instead of a continuous forecast.
+### Phase 2: Modeling (2 hrs/week)
  
-**Week 8 (Oct 19 – Oct 25):** Build the risk/cost translation layer — turning the forecast into a risk tier (low/medium/high) and a rough cost/capacity estimate, with the underlying assumption clearly written down somewhere visible. This is the step that turns "epidemiology model" into something that actually looks like an insurance/risk output.
+**Oct 12 – Oct 18: Feature engineering.** `src/features.py` and `src/calendar_features.py`: URTI and weather lags 1–2, seasonal terms (sin/cos of week of year), `school_closed_days`. PSI excluded. Reindex onto a full weekly calendar before shifting so lags stay aligned across dropped weeks. Write the split dates and the haze-week rule into `decisions.md` before any modelling.
  
-> **Checkpoint:** by end of week 8 the whole pipeline should run end to end — data in, forecast out, risk number out. Everything from here is polish, not core functionality. If I'm behind at this point, dropping the second model is the easy cut — a simple pipeline that works beats a complex one that doesn't.
+**Oct 19 – Oct 25: Baseline.** Chronological split (train up to 2025-08-31, test 2025-09-07 to 2026-09-05). Compare a naive "same as last week" forecast against ridge regression with and without weather. Three MAE numbers, pipeline running start to finish.
  
----
+**Oct 26 – Nov 1: Evaluation.** Walk-forward MAE/RMSE, residual plot, final model chosen. Save weekly actuals and forecasts to `results.csv`.
  
-## Phase 3: Dashboard & delivery (Weeks 9–13)
+**Nov 2 – Nov 8: Risk/cost layer.** Turn the forecast into a risk tier (low/medium/high) and a rough cost/capacity estimate, with the assumptions written down somewhere visible.
  
-**Week 9 (Oct 26 – Nov 1):** Basic Streamlit dashboard — historical data plus current forecast. Fine if it's ugly at this stage, just needs to work.
+> **Checkpoint:** by Nov 8 the whole pipeline runs end to end — data in, forecast out, risk number out.
  
-**Week 10 (Nov 2 – Nov 8):** Add interactivity — date range selector, risk score display, a simple chart. Polishing the visuals here, not touching the underlying logic.
+**Nov 9 – Nov 15: Haze data prep.** Run the weather backfill overnight from 2026-09-10 to the latest date, download the latest CDA bulletin, rerun the cleaning and merge, and check how far the data reaches. Any time left goes to drafting the README's architecture and setup sections.
  
-**Week 11 (Nov 9 – Nov 15):** Deploy (Streamlit Community Cloud or HF Spaces). A live link matters a lot for how finished this looks to anyone reviewing it, so this is worth prioritizing over extra polish elsewhere.
+**Nov 16 – Nov 22: Buffer.** Catch up on anything that slipped. Skip entirely if exams fall here.
  
-**Week 12 (Nov 16 – Nov 22):** Buffer week. Catch up on whatever's slipped, actually write the README properly instead of leaving it as a skeleton.
+### Phase 3: Sprint (Nov 27 – Dec 4)
  
-**Week 13 (Nov 23 – Nov 29):** Final pass — screenshots, an architecture diagram in the README, last commit. Adding a short limitations section too; I'd rather show I know where the gaps are than pretend there aren't any.
+**Day 1: Haze case study.** Run the trained model on the haze holdout (2026-09-13 onwards) and compare haze and post-haze residuals with normal test-set residuals. Haze week = any week with a day of 24-hour PSI above 100, defined in advance.
  
+**Day 2: Streamlit dashboard.** URTI history, latest forecast and risk tier, plus one haze chart (actual vs forecast with PSI shaded). Static charts are fine.
+ 
+**Day 3: Deploy.** Streamlit Community Cloud, reading the small committed `results.csv` rather than the full database (too large for GitHub, and Streamlit Cloud can't write to disk).
+ 
+**Day 4: README.** Problem statement, architecture diagram, setup steps, haze case study section, limitations, screenshots.
+ 
+**Day 5: Spare.** Finish anything left. 
 ---
  
 ## If I fall behind
  
 Cutting in this order, not randomly:
-1. Drop the second/comparison model — one working model is enough
-2. Simplify the dashboard — static charts over a broken interactive one
-3. Skip deployment — local setup with clear README instructions is still fine
-4. Not cutting, ever: the README, the extraction script, and the weekly commits — these are what anyone will actually look at first
+1. ~~Drop the second/comparison model~~ — already dropped; ridge regression only.
+2. Simplify the dashboard — static charts over a broken interactive one.
+3. Skip deployment — local setup with clear README instructions is still fine.
+4. Skip the haze case study only if the data isn't published in time; write it up as planned future work instead.
+5. Not cutting, ever: the README, the extraction script, an honest limitations section, and the weekly commits. 
+ 
 ## Definition of done
  
-- [ ] Extraction script runs and produces a clean merged dataset
+- [x] Extraction script runs and produces a clean merged dataset
 - [ ] At least one trained, evaluated forecasting model
 - [ ] Forecast translated into a risk/cost number with a stated assumption
 - [ ] Dashboard showing historical data and current forecast
 - [ ] README with problem statement, architecture, setup steps, and limitations
 - [ ] Commit history showing weekly progress, not one final upload
+- [ ] Bonus: haze case study comparing forecast errors during the Oct 2026 haze
