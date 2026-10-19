@@ -120,3 +120,69 @@ effect. Seasonal terms and `school_closed_days` will both go into the model to s
   also reflect care-seeking behaviour (e.g. fewer visits during school holidays), not just illness.
 - **Unobserved drivers:** circulating virus strains and population immunity aren't in the data and likely explain
   much of the variation.
+
+# Week 5 (Oct 12 – Oct 18): Feature engineering (src/features.py, src/calendar_features.py)
+
+### Decision: feature set
+One row per bulletin week (Sun–Sat), saved to the `weekly_features` table. The target is `urti_cases`, and the
+features are:
+- `urti_lag1`, `urti_lag2`
+- `total_rainfall`, `avg_temp` and `avg_humidity`, each at lags 1 and 2
+- `season_sin`, `season_cos`
+- `school_closed_days` for the target week, which is known in advance from the MOE calendar
+
+Same-week weather is left out because it isn't known when forecasting. PSI is excluded (see Week 4). The table is
+built in `src/features.py`.
+
+### Bug found: missing PSI days were dropping whole weeks of usable weather
+`weather_psi` inner-joins PSI, rainfall, temperature and humidity, so a day with no PSI reading also lost its other
+three readings. The `= 7` filter in `weekly_merged` then dropped the whole week. 8 of the 11 weeks missing from
+`weekly_merged` were missing only PSI (Apr–May 2023 plus four single days in 2023–24). Since PSI isn't a feature,
+`features.py` builds weekly weather directly from `daily_rainfall`, `daily_temperature` and `daily_humidity`,
+still requiring all 7 days. `weekly_merged` is unchanged because the EDA and the haze rule rely on it.
+
+### Decision: build on the full URTI calendar, then reindex before shifting
+URTI has all 193 weeks with no gaps, so weather is left-joined onto `urti_cases` rather than the other way round.
+A week with incomplete weather keeps its URTI value and can still be a target, since the model only uses weather
+from the two weeks before. The frame is then reindexed onto a full `W-SUN` calendar so `shift(k)` always means
+k weeks back. Together with the PSI fix, this gives 189 usable weeks instead of 168 (2023-01-29 to 2026-09-06).
+Lags were checked by date lookup against `urti_cases` and `weekly_merged`, not by row position.
+
+### Decision: no imputation of missing weather days
+After the PSI fix, only three weeks of weather are incomplete:
+- 2023-01-01: 6 days missing, too many to fill.
+- 2023-01-08: 2 days missing.
+- 2026-09-06: not missing, just after the backfill's end date.
+
+Filling 2023-01-08 with the average of its other days would add one training row, which isn't worth an extra
+assumption.
+
+### Decision: school calendar returns NaN outside its coverage
+`school_closed_days` covers 2022-11-19 to 2026-09-13 and returns NaN outside that range rather than 0, so
+uncovered weeks are dropped instead of being quietly treated as term time. **The 2026 Oct–Dec dates (Deepavali,
+year-end break) must be added before the haze case study.**
+
+### Decision: seasonal terms from day of year
+`season_sin` and `season_cos` use the mid-week day of year divided by 365.25, rather than the ISO week number,
+which jumps between years with 52 and 53 weeks. Late December and early January come out as neighbours.
+
+### Decision: train/test split (fixed before any modelling)
+| Set | Weeks (by `week_start`) | Rows |
+|---|---|---|
+| Train | 2023-01-29 to 2025-08-31 | 136 |
+| Test | 2025-09-07 to 2026-08-30 (last week ends 2026-09-05) | 52 |
+| Haze holdout | 2026-09-13 onwards | after the Nov backfill |
+
+The split is chronological and nothing is shuffled. The week of 2026-09-06 is in none of the sets: it sits
+between test and the haze holdout. Test rows use train-period values as lags, which is fine because those weeks
+are already known at forecast time. The naive "same as last week" MAE on the test set is **99**, lower than the
+131 over all weeks in Week 4. This is the number the Week 6 baseline has to beat.
+
+### Decision: haze-week rule (fixed before seeing haze data)
+A haze week is any week whose `max_psi` in `weekly_merged` is above 100. That means at least one day where the
+daily average of the 24-hour PSI, averaged across the five regions, exceeds 100, the start of NEA's "Unhealthy"
+band (101–200). This is stricter than "any region above 100 for any hour", because regional averaging and
+daily averaging both smooth out peaks. Post-haze weeks are the 2 weeks after the last haze week. This matches the
+model's lag-2 features and the Week 4 EDA, where weather–URTI associations peaked at lags 1–2 and faded
+afterwards. A week with a missing PSI day and no recorded day above 100 counts as neither haze nor normal and
+is reported separately. PSI coverage for Sep–Nov 2026 must be checked after the backfill.
