@@ -186,3 +186,38 @@ daily averaging both smooth out peaks. Post-haze weeks are the 2 weeks after the
 model's lag-2 features and the Week 4 EDA, where weather–URTI associations peaked at lags 1–2 and faded
 afterwards. A week with a missing PSI day and no recorded day above 100 counts as neither haze nor normal and
 is reported separately. PSI coverage for Sep–Nov 2026 must be checked after the backfill.
+
+# Week 6 (Oct 19 – Oct 25): Baseline (src/baseline.py)
+
+### Decision: how the ridge penalty is chosen
+Each ridge model is a `StandardScaler` + `Ridge` pipeline, fit once on the 136 training weeks. Alpha is chosen from
+30 values between 0.01 and 1000 (log-spaced) by `GridSearchCV` with `TimeSeriesSplit(n_splits=5)`, scored by MAE.
+Each fold trains on earlier weeks and validates on the next 22, so validation always comes after training. Because
+the scaler is inside the pipeline, each fold is scaled using only its own training weeks. The test set is not used
+until the final models are fixed.
+
+### Result: weather ridge edges past naive, but not reliably
+| Model | Test MAE (52 weeks) | Alpha |
+|---|---|---|
+| Naive "same as last week" | 99.2 | — |
+| Ridge, no weather | 108.0 | 0.01 |
+| Ridge, with weather | 92.7 | 8.53 |
+
+Ridge without weather is worse than naive: it mostly copies last week (`urti_lag1`), then pulls towards the average
+through `urti_lag2` and the seasonal terms. Adding weather gives a 6.6 MAE improvement over naive, but it wins in
+only 25 of 52 weeks, and the gain is small next to the week-to-week variation (rough t ≈ 0.5). The improvement is all
+in the second half of the test year (86 vs 103), with none in the first half (100 vs 96).
+
+The gain isn't just from the weather model's stronger penalty. Refitting the no-weather model at the same alpha
+(8.53) gives 104.0, still well above 92.7, so about 11 of the 15-point gap comes from the weather features. This was
+a diagnostic only, since it uses the test set, and it wasn't used to choose either model.
+
+Weather coefficients match the Week 4 EDA: higher rainfall and humidity at lag 1 come before more URTI, and
+temperature adds little once humidity is included. The features are correlated, so individual coefficients
+shouldn't be over-read. Walk-forward evaluation (Week 7) will show whether the gain holds up.
+
+### Notes
+- The no-weather model chose the smallest alpha in the grid (0.01). A no-penalty fit gives the same MAE (108.0), so
+  the grid boundary doesn't matter.
+- The first CV fold trains on only 26 weeks, less than a full seasonal cycle, so its score is noisier but counts
+  equally in the average.
