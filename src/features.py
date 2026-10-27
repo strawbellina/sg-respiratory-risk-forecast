@@ -1,5 +1,5 @@
 """
-Feature engineering: one row per bulletin week with URTI and weather lags, seasonal
+Feature engineering: one row per bulletin week with URTI lags 2-3, weather lags 1-2, seasonal
 terms and school closures. Saved to the weekly_features table for modelling.
 Run from the repo root after extract_environment.py.
 """
@@ -9,12 +9,17 @@ import pandas as pd
 
 from calendar_features import school_closed_days, seasonal_terms
 
-LAGS = [1, 2]
+# Forecasts are made on the Sunday a week starts. CDA publishes a week's bulletin about 5 days
+# after it ends (Oct 11-17 came out Oct 22), so the latest published URTI week is 2 weeks back.
+# data.gov.sg weather is real-time, so last week's weather is already available.
+LATEST_URTI_LAG = 2
+URTI_LAGS = [2, 3]
+WEATHER_LAGS = [1, 2]
 WEATHER_COLS = ["total_rainfall", "avg_temp", "avg_humidity"]  # PSI excluded, see decisions.md
 TARGET = "urti_cases"
 FEATURE_COLS = (
-    [f"urti_lag{k}" for k in LAGS]
-    + [f"{col}_lag{k}" for col in WEATHER_COLS for k in LAGS]
+    [f"urti_lag{k}" for k in URTI_LAGS]
+    + [f"{col}_lag{k}" for col in WEATHER_COLS for k in WEATHER_LAGS]
     + ["season_sin", "season_cos", "school_closed_days"]
 )
 
@@ -57,8 +62,9 @@ def load_weekly(conn):
 
 def add_features(df):
     out = df.copy()
-    for k in LAGS:
+    for k in URTI_LAGS:
         out[f"urti_lag{k}"] = out[TARGET].shift(k)
+    for k in WEATHER_LAGS:
         for col in WEATHER_COLS:
             out[f"{col}_lag{k}"] = out[col].shift(k)
     out = out.join(seasonal_terms(out.index))

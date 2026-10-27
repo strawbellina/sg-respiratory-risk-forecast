@@ -40,7 +40,7 @@ Rules for the 2-hour weeks:
  
 **Oct 26 – Nov 1: Evaluation.** Walk-forward MAE/RMSE, residual plot, final model chosen. Save weekly actuals and forecasts to `results.csv`.
  
-**Nov 2 – Nov 8: Risk/cost layer.** Turn the forecast into a risk tier (low/medium/high) and a rough cost/capacity estimate, with the assumptions written down somewhere visible.
+**Nov 2 – Nov 8: Risk/cost layer.** Turn the forecast into a risk tier (low/medium/high) and a rough cost/capacity estimate, with the assumptions written down somewhere visible. Evaluate the tiers with precision and recall for the high tier (and ROC AUC, using the forecast as the score). Report counts alongside percentages, e.g. "caught 9 of 12 high weeks": with only ~10–15 high weeks in the test set, one week can shift the percentages a lot.
  
 > **Checkpoint:** by Nov 8 the whole pipeline runs end to end — data in, forecast out, risk number out.
  

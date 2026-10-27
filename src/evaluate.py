@@ -1,0 +1,126 @@
+"""
+Walk-forward evaluation on the test split: each test week is forecast by a model refit on
+every earlier week, with alpha re-chosen each time. Saves results/results.csv and a
+residual plot. Run from the repo root after extract_environment.py.
+"""
+
+import sqlite3
+from pathlib import Path
+import numpy as np
+import pandas as pd
+import matplotlib
+matplotlib.use("Agg")  # save to file, no window
+import matplotlib.pyplot as plt
+
+from baseline import split, published, fit_ridge, NO_WEATHER_FEATURES
+from features import build_features, FEATURE_COLS, TARGET, LATEST_URTI_LAG
+
+RESULTS_PATH = Path("results/results.csv")
+FIGURE_PATH = Path("docs/figures/walk_forward_residuals.png")
+
+MODELS = {"ridge_no_weather": NO_WEATHER_FEATURES, "ridge_weather": FEATURE_COLS}
+NAMES = ["naive"] + list(MODELS)
+LABELS = {"naive": "Naive (latest published week)", "ridge_no_weather": "Ridge, no weather",
+          "ridge_weather": "Ridge, with weather"}
+
+# Reference palette slots 1-3 and chart ink (light mode)
+COLORS = {"naive": "#2a78d6", "ridge_no_weather": "#eb6834", "ridge_weather": "#1baf7a"}
+INK, INK_2, MUTED, GRID, BASELINE = "#0b0b0b", "#52514e", "#898781", "#e1e0d9", "#c3c2b7"
+
+# ---------- Walk-forward ----------
+
+def walk_forward(df, test, cols):
+    """For each test week, refit on every week published by that Sunday (alpha re-chosen) and forecast it."""
+    preds, alphas = {}, {}
+    for week in test.index:
+        model = fit_ridge(published(df, week), cols)
+        preds[week] = model.predict(test.loc[[week], cols])[0]
+        alphas[week] = model.best_params_["ridge__alpha"]
+    return pd.Series(preds), pd.Series(alphas)
+
+# ---------- Metrics ----------
+
+def summarise(results):
+    actual = results["actual"]
+    naive_abs = (actual - results["naive"]).abs()
+    rows = {}
+    for name in NAMES:
+        err = actual - results[name]
+        row = {"MAE": err.abs().mean(), "RMSE": np.sqrt((err ** 2).mean())}
+        if name != "naive":
+            gain = naive_abs - err.abs()  # positive = closer than naive that week
+            row["weeks beating naive"] = int((gain > 0).sum())
+            row["rough t vs naive"] = gain.mean() / (gain.std() / np.sqrt(len(gain)))
+        rows[LABELS[name]] = row
+    return pd.DataFrame(rows).T
+
+# ---------- Plot ----------
+
+def style(ax):
+    ax.spines[["top", "right", "left"]].set_visible(False)
+    ax.spines["bottom"].set_color(BASELINE)
+    ax.grid(axis="y", color=GRID, linewidth=0.8)
+    ax.set_axisbelow(True)
+    ax.tick_params(colors=MUTED, labelcolor=INK_2, length=0)
+
+def plot_residuals(results, summary, path):
+    fig, axes = plt.subplots(4, 1, figsize=(10, 9), sharex=True,
+                             gridspec_kw={"height_ratios": [2, 1, 1, 1], "hspace": 0.45})
+
+    ax = axes[0]
+    ax.plot(results.index, results["actual"], color=INK, linewidth=2, label="Actual")
+    for name in NAMES:
+        ax.plot(results.index, results[name], color=COLORS[name], linewidth=1.5, label=LABELS[name])
+    ax.set_title("Walk-forward forecasts vs actual URTI, test year", loc="left", color=INK, fontsize=12)
+    ax.set_ylabel("avg daily attendances", color=INK_2)
+    ax.legend(frameon=False, ncol=4, loc="upper left", bbox_to_anchor=(0, -0.08), fontsize=9, labelcolor=INK_2)
+    style(ax)
+
+    # Errors share one y-scale so the three panels compare directly
+    errors = {name: results["actual"] - results[name] for name in NAMES}
+    lim = max(e.abs().max() for e in errors.values()) * 1.1
+    for ax, name in zip(axes[1:], NAMES):
+        ax.bar(results.index, errors[name], width=5, color=COLORS[name])
+        ax.axhline(0, color=BASELINE, linewidth=1)
+        ax.set_ylim(-lim, lim)
+        ax.set_title(f"{LABELS[name]}: actual − forecast  (MAE {summary.loc[LABELS[name], 'MAE']:.0f})",
+                     loc="left", color=INK, fontsize=10)
+        style(ax)
+
+    path.parent.mkdir(parents=True, exist_ok=True)
+    fig.savefig(path, dpi=150, bbox_inches="tight", facecolor="#fcfcfb")
+    plt.close(fig)
+
+# ---------- Main ----------
+
+if __name__ == "__main__":
+    conn = sqlite3.connect("data/environment.db")
+    df = build_features(conn)
+    conn.close()
+
+    _, test = split(df)
+    results = pd.DataFrame({"week_end": test["week_end"], "actual": test[TARGET],
+                            "naive": test[f"urti_lag{LATEST_URTI_LAG}"]})
+    alphas = {}
+    for name, cols in MODELS.items():
+        results[name], alphas[name] = walk_forward(df, test, cols)
+
+    summary = summarise(results)
+    print(f"Walk-forward over {len(results)} test weeks ({results.index.min().date()} to {results.index.max().date()})\n")
+    print(summary.round(2).to_string())
+
+    for name, a in alphas.items():
+        print(f"\n{LABELS[name]} alpha: min {a.min():.3g}, median {a.median():.3g}, max {a.max():.3g}, "
+              f"{a.nunique()} distinct values over {len(a)} weeks")
+
+    winner = summary["MAE"].idxmin()
+    print(f"\nFinal model (lowest walk-forward MAE, rule in decisions.md): {winner}")
+
+    out = results.reset_index()
+    out[["actual"] + NAMES] = out[["actual"] + NAMES].round(1)
+    for col in ["week_start", "week_end"]:
+        out[col] = out[col].dt.date
+    RESULTS_PATH.parent.mkdir(parents=True, exist_ok=True)
+    out.to_csv(RESULTS_PATH, index=False)
+    plot_residuals(results, summary, FIGURE_PATH)
+    print(f"\nSaved {RESULTS_PATH} and {FIGURE_PATH}")

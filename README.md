@@ -28,6 +28,10 @@ This isn't a claim that weather *causes* illness. It's a model of one contributi
 - **Dashboard:** Streamlit
 - **Data sources:** [NEA (weather/PSI)](https://www.nea.gov.sg), [data.gov.sg](https://data.gov.sg), MOH Weekly Infectious Disease Bulletin
 
+## Model
+
+Ridge regression was chosen over tree-based models because the dataset is small (135 training weeks), the EDA relationships were monotonic, the coefficients directly answer whether weather adds signal, and trees cannot extrapolate beyond the training range. Non-linear models are left as future work if more history becomes available.
+
 ## Background
 
 Weather and air quality don't cause infection directly — the virus does. But they're documented contributing factors to transmission and susceptibility, even in Singapore's tropical climate where seasonal patterns are less pronounced than in temperate countries:

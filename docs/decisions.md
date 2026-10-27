@@ -221,3 +221,52 @@ shouldn't be over-read. Walk-forward evaluation (Week 7) will show whether the g
   the grid boundary doesn't matter.
 - The first CV fold trains on only 26 weeks, less than a full seasonal cycle, so its score is noisier but counts
   equally in the average.
+
+# Week 7 (Oct 26 – Nov 1): Evaluation (src/evaluate.py)
+
+### Decision: final model selection rule (fixed before running walk-forward)
+The final model is whichever of naive, ridge without weather and ridge with weather has the lowest walk-forward MAE
+on the 52 test weeks. RMSE is reported alongside but doesn't decide; if the winner on MAE has a clearly worse RMSE,
+that is noted. If neither ridge model beats naive, naive is the final model and this is reported as the result.
+
+### Correction: URTI is published about 5 days after the week ends (affects Weeks 5–6)
+CDA publishes each week's bulletin about 5 days after the week ends (Oct 11–17 came out Oct 22). Forecasts are
+made on the Sunday a week starts, so the latest published URTI is 2 weeks back. Weeks 5–6 assumed last week's URTI
+was available, which it wouldn't be in live use. The Week 5–6 entries above are left as they were; these changes
+replace them:
+- **Features:** URTI lags 2–3 instead of 1–2 (`LATEST_URTI_LAG = 2` in `features.py`). Weather lags 1–2 are
+  unchanged because data.gov.sg weather is real-time. Still 189 usable weeks.
+- **Naive benchmark:** "same as the latest published week" (lag 2), test MAE 141.5, not 99.2.
+- **Training data:** only weeks whose URTI is published by forecast day (`published()` in `baseline.py`). The
+  fixed training set now ends 2025-08-24 (135 weeks), and cross-validation uses `gap=1` so tuning follows the same rule.
+- **Week 6 rerun (fixed fit):** naive 141.5, ridge without weather 147.2, ridge with weather 132.6. These replace
+  the Week 6 numbers.
+
+### Result: walk-forward evaluation
+For each of the 52 test weeks, both ridge models are refit on every week published by that Sunday, with alpha
+re-chosen by the same cross-validation, and forecast that one week. Results are saved to `results/results.csv` and
+plotted in `docs/figures/walk_forward_residuals.png`.
+
+| Model | MAE | RMSE | Weeks beating naive | Rough t vs naive |
+|---|---|---|---|---|
+| Naive (latest published week) | 141.5 | 187.9 | — | — |
+| Ridge, no weather | 147.5 | 177.8 | 22 of 52 | −0.4 |
+| Ridge, with weather | **117.8** | **150.1** | 26 of 52 | 1.3 |
+
+**Final model (by the rule above): ridge with weather.** It also has the lowest RMSE, so the two metrics agree.
+
+- **Its gain comes from avoiding big misses.** It wins only half the weeks, but its worst miss is 468 against naive's
+  681. Naive lags every wave by two weeks, so it fails when a wave turns (worst: 2026-06-07, still forecasting the
+  May peak after the drop).
+- **Suggestive, not significant.** A 17% MAE reduction, consistent with the EDA, but t ≈ 1.3 over one test year
+  (about a 20% chance of a gain this size by luck), and consecutive weeks aren't independent.
+- **Ridge without weather is worse than naive**, so the gain isn't just from using ridge.
+- **Both ridge models under-forecast** by about 70 on average (35 of 52 weeks), most during the Jan and May waves.
+  Ridge shrinks towards the training average, and with URTI 2 weeks old it can't keep up with rises.
+- **Alpha is unstable:** 3.9 to 304 across weeks for the weather model, another sign of noisy data.
+- **Weather coefficients match the EDA:** higher humidity, lower temperature and more rainfall at lags 1–2 come
+  before more URTI.
+
+**Follow-up for the buffer week (Nov 16–22):** a "predict the change" ridge, which shrinks towards the latest
+published value instead of the average, could reduce the under-forecasting. It would be reported as a follow-up
+experiment, not a replacement for this result, since the selection rule was fixed before these numbers were seen.
