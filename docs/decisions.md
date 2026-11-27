@@ -332,3 +332,76 @@ fee ([Charges & Payment](https://polyclinic.singhealth.com.sg/clinic-visit/charg
 It covers the consultation only, not medication, and assumes every extra URTI attendance is a polyclinic
 consultation at that fee, so it is a rough lower bound, not claims data. Over the test year the forecasts imply
 about 43,000 extra visits, $0.84M to $3.88M. Weekly figures are in `results/risk.csv`.
+# Sprint Day 2 (Nov 27): Haze case study (src/haze.py, src/calendar_features.py)
+
+### Decision: school calendar extended to 31 Dec 2026
+Added the year-end break (Sat 21 Nov – Thu 31 Dec; Term 4 ends Fri 20 Nov) and Deepavali's day off in lieu (Mon 9 Nov,
+since 8 Nov is a Sunday) from MOE's 2026 calendar
+([press release](https://www.moe.gov.sg/news/press-releases/20250730-school-terms-and-holidays-for-2026),
+[calendar](https://www.moe.gov.sg/calendar)). Children's Day (2 Oct) stays out as primary-only. The 9 Nov holiday
+matches the week 45 PDF's "4.5 working days". Earlier weeks are unchanged (walk-forward MAE still 117.8).
+
+### Decision: week labels
+Applied the Week 5 rule (weekly `max_psi` in `weekly_merged` above 100) to the 10 holdout weeks with URTI. All
+weeks have 7 PSI days. 20–26 Sep (max 91.7) sits between two haze weeks; it was counted as part of **one haze
+episode from 13 Sep to 31 Oct (7 weeks)**, so post-haze is 1–14 Nov and 15–21 Nov is normal.
+
+MOH's Haze Subsidy Scheme ran from **12 Oct to 11 Nov 2026** (start:
+[MOH, 11 Oct 2026](https://www.moh.gov.sg/newsroom/haze-subsidy-scheme-to-start-at-public-health-preparedness-clinics-and-polyclinics-from-12-october-2026/);
+deactivated with effect from 12 Nov: [HealthHub](https://www.healthhub.sg/support-and-tools/costs-and-financing/haze-subsidy-scheme)).
+It covers URTI and other haze-related conditions, once a doctor judges the condition haze-related. All citizens
+could use it at polyclinics, paying at most $10 instead of $19.60. Children, the elderly and lower-income groups
+could also use it at participating GP clinics, which the bulletin doesn't cover. So it changed the price of a
+polyclinic URTI visit in the middle of the haze, and its effect on our target could go either way: cheaper
+polyclinic visits could add attendances, and GP access could take some away. The haze weeks are therefore also
+split into before the subsidy (13 Sep – 10 Oct, 4 weeks) and subsidy active (11–31 Oct, 3 weeks). This split was
+added after the rule was fixed but **before any holdout forecast was looked at**; the combined 7-week result is
+reported as planned. The scheme also covered both post-haze weeks (1–7 Nov, and 8–14 Nov until Wed 11 Nov); only
+15–21 Nov comes after it.
+
+### Result: the model under-forecast during the haze, about 2.5 times its usual amount
+Forecasts are made as in Week 7: each week refit on the weeks published by that Sunday. Errors are actual −
+forecast, so positive means under-forecast.
+
+| Group | Weeks | Ridge MAE | Ridge mean error | Naive MAE | Naive mean error |
+|---|---|---|---|---|---|
+| Haze, before subsidy | 4 | 155 | +155 | 241 | +241 |
+| Haze, subsidy active | 3 | 341 | +192 | 386 | +78 |
+| **Haze, all** | **7** | **235** | **+171** | 303 | +171 |
+| Post-haze | 2 | 125 | −125 | 217 | −217 |
+| Normal | 1 | 131 | −131 | 25 | +25 |
+| Test year (reference) | 52 | 118 | +68 | 141 | −2 |
+
+![Haze case study](figures/haze_case_study.png)
+
+- **Every haze week was under-forecast except the last.** The first six haze weeks' errors were larger than
+  58–100% of test-year errors. The peak week (11–17 Oct, PSI 188) was under-forecast by 538, more than any week in
+  the test year.
+- **The rise matches MOH.** URTI went from 2295 (6–12 Sep) to 3260 (11–17 Oct), +42%. MOH reports haze-related
+  polyclinic attendances rose about 25% over the same period
+  ([MOH](https://www.moh.gov.sg/newsroom/increase-in-haze-related-attendances-at-polyclinics-and-emergency-departments-during-recent-haze-episode/)).
+- **URTI moved with PSI.** Across the 10 holdout weeks, weekly max PSI correlates 0.75 with actual URTI and 0.81
+  with the ridge error (the model has no PSI, so its error is the part weather and past URTI don't explain).
+  With 10 weeks from one episode these are descriptive, not statistically reliable, and flu season overlaps.
+  This differs from the Week 4 EDA, which found no PSI association because training PSI never exceeded 93.
+- **Then the model over-forecast.** URTI fell from 18 Oct, but the model still had the high 2-week-old URTI lags,
+  so 25 Oct – 21 Nov were over-forecast. MOH also reports numbers falling after the subsidy started. The fall
+  happened while PSI dropped, the subsidy was running and flu season may have been passing, so it can't be put
+  down to any one of these.
+- **Tiers (clean check of the Day 1 rule):** 4 holdout weeks were actually high (4–31 Oct). The forecast caught
+  2 of 4 (18–24 and 25–31 Oct), with 3 false alarms (1–21 Nov). The 2-week URTI delay makes the tier lag the wave
+  on both sides, so it's weaker than the test year's 9 of 14 with 2 false alarms.
+
+### Limitations
+- **Influenza season overlaps the haze.** MOH notes it's hard to separate haze-related respiratory illness from
+  other causes, especially during flu season. The bulletin has no influenza series, so the extra URTI can't be
+  attributed to haze alone. The result shows URTI was unexpectedly high during the haze, not that haze caused it.
+- **Subsidy (12 Oct – 11 Nov):** polyclinic URTI in the later haze and post-haze weeks reflects a price change as
+  well as illness, in an unknown direction (cheaper polyclinic visits vs some patients moving to subsidised GPs),
+  and only for visits a doctor judged haze-related. During the scheme, eligible citizens paid at most $10, not the
+  $19.60 used as the low end of the Day 1 cost range, with the government covering the difference. GP visits
+  aren't in the bulletin, so the total burden isn't measured.
+- **Small sample:** 7 haze weeks from one episode, so the results are descriptive with no significance test.
+  The episode also overlaps the end of Term 4 and the run-up to the Dec–Jan seasonal rise.
+- MOH doesn't track healthcare costs attributable to haze, which supports treating the Day 1 cost as a rough
+  assumption rather than a measured figure.

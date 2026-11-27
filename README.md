@@ -32,6 +32,16 @@ This isn't a claim that weather *causes* illness. It's a model of one contributi
 
 Ridge regression was chosen over tree-based models because the dataset is small (135 training weeks), the EDA relationships were monotonic, the coefficients directly answer whether weather adds signal, and trees cannot extrapolate beyond the training range. Non-linear models are left as future work if more history becomes available.
 
+## Findings so far
+
+- **Weather improves the forecast.** In walk-forward testing over a full year (52 weeks), ridge regression with weather cut the mean absolute error by 17% against a naive "latest published week" forecast (118 vs 141 average daily attendances). Ridge without weather did not beat naive.
+- **Risk tier.** The high-risk tier caught 9 of 14 busy weeks with 2 false alarms (naive: 9 of 14, 5 false alarms).
+- **Haze case study (Sep–Oct 2026).** PSI wasn't used in the model because the 2023–2025 training data had no haze. During the 2026 haze, URTI rose with PSI (correlation 0.75), and the weather-only model under-forecast by about 2.5 times its usual amount, with its error tracking PSI (correlation 0.81). This matches MOH's reported rise of about 25% in haze-related polyclinic attendances. It is one 10-week episode that overlapped flu season and MOH's Haze Subsidy Scheme, so it is evidence of a link, not proof of cause, and it marks haze as a gap a planning tool should flag.
+
+![Haze case study](docs/figures/haze_case_study.png)
+
+Full reasoning, rules fixed in advance, and caveats are in [docs/decisions.md](docs/decisions.md).
+
 ## Background
 
 Weather and air quality don't cause infection directly — the virus does. But they're documented contributing factors to transmission and susceptibility, even in Singapore's tropical climate where seasonal patterns are less pronounced than in temperate countries:

@@ -31,6 +31,7 @@ HOLIDAY_RANGES = [
     ("2026-03-14", "2026-03-23"),   # incl. 23 Mar day off in lieu
     ("2026-05-30", "2026-06-28"),
     ("2026-09-05", "2026-09-13"),
+    ("2026-11-21", "2026-12-31"),   # year-end break (Term 4 ends Fri 20 Nov)
 ]
 
 SINGLE_DAYS = [
@@ -74,12 +75,13 @@ SINGLE_DAYS = [
     "2026-07-06",                   # Youth Day school holiday
     "2026-08-10",                   # National Day day off in lieu
     "2026-09-04",                   # Teachers' Day
+    "2026-11-09",                   # Deepavali day off in lieu (8 Nov is a Sunday)
 ]
 
 # Weeks outside this range get NaN rather than a silent 0.
-# Extend both lists before using weeks after 13 Sep 2026 (e.g. the haze holdout).
+# Extend both lists with MOE's 2027 calendar before using weeks after 31 Dec 2026.
 CALENDAR_START = pd.Timestamp("2022-11-19")
-CALENDAR_END = pd.Timestamp("2026-09-13")
+CALENDAR_END = pd.Timestamp("2026-12-31")
 
 CLOSED_DAYS = set(pd.to_datetime(SINGLE_DAYS))
 for start, end in HOLIDAY_RANGES:
