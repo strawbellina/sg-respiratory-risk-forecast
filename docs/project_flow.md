@@ -50,13 +50,13 @@ Rules for the 2-hour weeks:
  
 ### Phase 3: Sprint (Nov 27 – Dec 4)
  
-**Day 1: Haze case study.** Run the trained model on the haze holdout (2026-09-13 onwards) and compare haze and post-haze residuals with normal test-set residuals. Haze week = any week with a day of 24-hour PSI above 100, defined in advance.
+**Day 1: Risk/cost layer** (moved from Nov 2–8, which slipped). Tiers, high-tier precision/recall/ROC AUC, capacity and cost range.
  
-**Day 2: Streamlit dashboard.** URTI history, latest forecast and risk tier, plus one haze chart (actual vs forecast with PSI shaded). Static charts are fine.
+**Day 2: Haze case study.** Add the Oct–Dec 2026 school dates to `calendar_features.py`, run the trained model on the haze holdout (2026-09-13 onwards) and compare haze and post-haze residuals, and tiers, with normal test-set residuals. Haze week = any week with a day of 24-hour PSI above 100, defined in advance.
  
-**Day 3: Deploy.** Streamlit Community Cloud, reading the small committed `results.csv` rather than the full database (too large for GitHub, and Streamlit Cloud can't write to disk).
+**Day 3: Streamlit dashboard.** URTI history, latest forecast and risk tier, plus one haze chart (actual vs forecast with PSI shaded). Static charts are fine.
  
-**Day 4: README.** Problem statement, architecture diagram, setup steps, haze case study section, limitations, screenshots.
+**Day 4: README.** Problem statement, architecture diagram, setup steps, haze case study section, limitations, screenshots. Deploy to Streamlit Community Cloud only if time allows (reading the small committed CSVs, not the database).
  
 **Day 5: Spare.** Finish anything left. 
 ---

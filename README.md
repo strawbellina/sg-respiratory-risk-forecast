@@ -67,7 +67,7 @@ pip install -r requirements.txt
 ## Limitations
 
 - Environmental factors are one of several drivers of respiratory illness incidence — population immunity, circulating strains, and vaccination rates are not modeled here.
-- The cost/capacity translation relies on a documented public assumption rather than actual insurance claims data, which isn't publicly available in Singapore.
+- The cost/capacity translation relies on a documented public assumption rather than actual insurance claims data, which isn't publicly available in Singapore. Each extra visit above a typical week is costed at the SingHealth polyclinic consultation fee, $19.60 (citizen, subsidised) to $90.36 (non-resident, close to unsubsidised) ([source](https://polyclinic.singhealth.com.sg/clinic-visit/charges-and-payment), checked Nov 2026). Medication isn't included, so it's a lower bound.
 - Tropical climates show weaker, less consistent weather-illness relationships than temperate regions with clear flu seasons — model performance is expected to reflect this.
 
 ## Author

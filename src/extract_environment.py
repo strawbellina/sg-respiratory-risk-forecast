@@ -191,11 +191,11 @@ if __name__ == "__main__":
     conn = sqlite3.connect("data/environment.db")
     create_tables(conn)  # safe to call every run — CREATE TABLE IF NOT EXISTS only
 
-    end_date = date(2026, 9, 8)
-    start_date = date(2023, 1, 1)
+    end_date = date(2026, 11, 25)
+    start_date = date(2026, 9, 10)  # haze-period refresh; history from 2023-01-01 is already loaded
 
     # Uncomment whichever metrics to backfill
-    # Already-completed dates are skipped automatically. 
+    # Already-completed dates are skipped automatically.
     # backfill_metric(conn, "rainfall", extract_rainfall_rows, "raw_rainfall", "avg_rainfall", start_date, end_date)
     # backfill_metric(conn, "air-temperature", extract_temp_rows, "raw_temperature", "avg_temp", start_date, end_date)
     # backfill_metric(conn, "relative-humidity", extract_humidity_rows, "raw_humidity", "avg_humidity", start_date, end_date)

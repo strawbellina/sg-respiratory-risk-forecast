@@ -270,3 +270,65 @@ plotted in `docs/figures/walk_forward_residuals.png`.
 **Follow-up for the buffer week (Nov 16–22):** a "predict the change" ridge, which shrinks towards the latest
 published value instead of the average, could reduce the under-forecasting. It would be reported as a follow-up
 experiment, not a replacement for this result, since the selection rule was fixed before these numbers were seen.
+
+# Sprint prep (Nov 26 – Nov 27): Haze-period data refresh (notebooks/01-URTI-data-cleaning.ipynb, src/extract_environment.py)
+
+### Decision: two weeks of URTI entered by hand from PDF bulletins
+CDA's 2026 Excel only reached 1–7 Nov, but the weekly PDF bulletins for 8–14 Nov (2731) and 15–21 Nov (2749) were
+already out. These are added in notebook 01 as provisional values; Excel rows win if CDA later fills the same weeks.
+The PDFs report the same series: their 2025 column (2487, 2445) matches the 2025 Excel exactly, aligned by E-week.
+They are needed for a live forecast on Sun 29 Nov, whose URTI lags 2–3 are exactly these two weeks. `urti_cases`
+now has 203 weeks, 2023-01-01 to 2026-11-21.
+
+### Data refresh
+Weather and PSI backfilled from 10 Sep to 25 Nov 2026. 30 Oct and 2 Nov are slightly short at source and are kept,
+as with earlier gaps. PSI had 22 days above 100 between 15 Sep and 25 Oct, with an unbroken run from 6 to 21 Oct
+peaking at 188.3 on 16 Oct, so the haze holdout contains real haze weeks.
+
+### Limitation
+CDA's yearly Excel lags the weekly PDFs by about 2 weeks, so a live pipeline has to read the PDFs or accept an
+extra 2-week delay.
+
+# Sprint Day 1 (Nov 27): Risk/cost layer (src/risk.py)
+
+### Decision: tier cut-offs (fixed before looking at the haze weeks)
+Tiers are set from the 135 training weeks' actual URTI: **low** below the 50th percentile (2500), **medium**
+2500–2779, **high** above the 80th percentile (2779). There is no official "high URTI week" threshold for
+Singapore. Flu surveillance uses epidemic thresholds such as mean + 1–2 SD or the Moving Epidemic Method, but those
+assume clear flu seasons, which Singapore's URTI doesn't have. The 80th percentile (about mean + 0.84 SD) is a
+milder version: about 1 week in 5 counts as high, rare enough to act on, and common enough to evaluate. The test
+year has 14 high weeks (more than the 10 expected, because URTI ran higher than in training). A 90th-percentile
+cut-off would leave 7, where one week moves recall by 14 points.
+
+### Decision: compare the forecast with the model's own scale
+Comparing the ridge forecast with the fixed 2779 cut-off flags only 2 test weeks and catches 1 of 14, because ridge
+under-forecasts by about 70 (Week 7). But it ranks weeks well: ROC AUC 0.93, against 0.76 for naive. So each week's
+forecast tier uses that week's model: high if the forecast is above the 80th percentile of the model's own fitted
+values on the weeks it was trained on, low if below their 50th. Those fitted values are shrunk the same way as the
+forecast, so the bias cancels, and everything used is known on forecast Sunday. The actual (truth) tiers still use
+the fixed URTI cut-offs.
+
+**Caveat:** the fixed cut-off was tried on the test year first and replaced after its 1-of-14 result. The
+replacement uses no test answers, but its choice was influenced by them, so the test-year scores below are slightly
+optimistic. The haze holdout, whose tiers haven't been looked at, is the clean check.
+
+### Result: high tier over the 52 test weeks
+| Rule | Caught | False alarms | Recall | Precision | ROC AUC |
+|---|---|---|---|---|---|
+| Ridge with weather, own-scale cut-offs | **9 of 14** | **2** | 64% | 82% | 0.93 |
+| Ridge with weather, fixed cut-off | 1 of 14 | 1 | 7% | 50% | 0.93 |
+| Naive, fixed cut-off | 9 of 14 | 5 | 64% | 64% | 0.76 |
+
+- Ridge catches as many high weeks as naive with fewer than half the false alarms.
+- No actual high week was forecast as low, and no actual low week as high.
+- The low tier is weak: only 4 of 11 actual low weeks were forecast low (7 came out medium).
+- With 14 high weeks, one week moves recall by 7 points, so the percentages are rough.
+
+### Decision: capacity and cost assumption
+Extra visits = (forecast − typical week) × 7, where the typical week is the training median (2500 average daily
+attendances) and quieter weeks count as 0. The cost is shown as a range using SingHealth Polyclinics' consultation
+fee ([Charges & Payment](https://polyclinic.singhealth.com.sg/clinic-visit/charges-and-payment), checked
+2026-11-27): **$19.60** (Singapore citizen, subsidised) to **$90.36** (non-resident, close to the unsubsidised cost).
+It covers the consultation only, not medication, and assumes every extra URTI attendance is a polyclinic
+consultation at that fee, so it is a rough lower bound, not claims data. Over the test year the forecasts imply
+about 43,000 extra visits, $0.84M to $3.88M. Weekly figures are in `results/risk.csv`.

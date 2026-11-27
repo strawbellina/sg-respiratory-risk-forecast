@@ -14,6 +14,7 @@ import matplotlib.pyplot as plt
 
 from baseline import split, published, fit_ridge, NO_WEATHER_FEATURES
 from features import build_features, FEATURE_COLS, TARGET, LATEST_URTI_LAG
+from risk import LOW_PCT, HIGH_PCT
 
 RESULTS_PATH = Path("results/results.csv")
 FIGURE_PATH = Path("docs/figures/walk_forward_residuals.png")
@@ -30,13 +31,18 @@ INK, INK_2, MUTED, GRID, BASELINE = "#0b0b0b", "#52514e", "#898781", "#e1e0d9", 
 # ---------- Walk-forward ----------
 
 def walk_forward(df, test, cols):
-    """For each test week, refit on every week published by that Sunday (alpha re-chosen) and forecast it."""
-    preds, alphas = {}, {}
+    """For each test week, refit on every week published by that Sunday (alpha re-chosen) and forecast it.
+    Also returns that week's tier cut-offs: percentiles of the model's own fitted values on its training
+    weeks, so the forecast is compared on the model's (shrunk) scale. Uses only data known that Sunday."""
+    preds, alphas, cuts = {}, {}, {}
     for week in test.index:
-        model = fit_ridge(published(df, week), cols)
+        train = published(df, week)
+        model = fit_ridge(train, cols)
         preds[week] = model.predict(test.loc[[week], cols])[0]
         alphas[week] = model.best_params_["ridge__alpha"]
-    return pd.Series(preds), pd.Series(alphas)
+        cuts[week] = np.percentile(model.predict(train[cols]), [LOW_PCT, HIGH_PCT])
+    cuts = pd.DataFrame.from_dict(cuts, orient="index", columns=["low_cut", "high_cut"])
+    return pd.Series(preds), pd.Series(alphas), cuts
 
 # ---------- Metrics ----------
 
@@ -101,9 +107,9 @@ if __name__ == "__main__":
     _, test = split(df)
     results = pd.DataFrame({"week_end": test["week_end"], "actual": test[TARGET],
                             "naive": test[f"urti_lag{LATEST_URTI_LAG}"]})
-    alphas = {}
+    alphas, cuts = {}, {}
     for name, cols in MODELS.items():
-        results[name], alphas[name] = walk_forward(df, test, cols)
+        results[name], alphas[name], cuts[name] = walk_forward(df, test, cols)
 
     summary = summarise(results)
     print(f"Walk-forward over {len(results)} test weeks ({results.index.min().date()} to {results.index.max().date()})\n")
@@ -116,8 +122,9 @@ if __name__ == "__main__":
     winner = summary["MAE"].idxmin()
     print(f"\nFinal model (lowest walk-forward MAE, rule in decisions.md): {winner}")
 
-    out = results.reset_index()
-    out[["actual"] + NAMES] = out[["actual"] + NAMES].round(1)
+    final = {label: name for name, label in LABELS.items()}[winner]
+    out = results.join(cuts[final]).reset_index()  # risk.py tiers the final model's forecasts with these
+    out[["actual"] + NAMES + ["low_cut", "high_cut"]] = out[["actual"] + NAMES + ["low_cut", "high_cut"]].round(1)
     for col in ["week_start", "week_end"]:
         out[col] = out[col].dt.date
     RESULTS_PATH.parent.mkdir(parents=True, exist_ok=True)
