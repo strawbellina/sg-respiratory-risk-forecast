@@ -14,9 +14,9 @@ matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 
 from baseline import published, TEST_START
-from features import build_features, FEATURE_COLS, TARGET, LATEST_URTI_LAG
-from evaluate import walk_forward, style, COLORS, LABELS, INK, INK_2, MUTED, BASELINE
-from risk import assign_tier, actual_cutoffs
+from features import build_features, TARGET, LATEST_URTI_LAG
+from evaluate import walk_forward, style, COLORS, LABELS, INK, INK_2, MUTED, BASELINE, MODELS as EVAL_MODELS
+from risk import assign_tier, actual_cutoffs, FINAL_MODEL
 
 HAZE_START = "2026-09-13"
 HAZE_PSI = 100          # weekly max PSI above this = haze week (Week 5 rule)
@@ -29,7 +29,7 @@ SUBSIDY_END = pd.Timestamp("2026-11-12")
 RESULTS_PATH = Path("results/results.csv")
 HAZE_PATH = Path("results/haze.csv")
 FIGURE_PATH = Path("docs/figures/haze_case_study.png")
-MODELS = ["naive", "ridge_weather"]
+MODELS = ["naive", FINAL_MODEL]
 GROUP_ORDER = ["Haze, before subsidy", "Haze, subsidy active", "Haze, all", "Post-haze", "Normal"]
 
 # ---------- Labels ----------
@@ -111,7 +111,7 @@ if __name__ == "__main__":
     holdout_X = df[df.index >= HAZE_START]
     h = pd.DataFrame({"week_end": holdout_X["week_end"], "actual": holdout_X[TARGET],
                       "naive": holdout_X[f"urti_lag{LATEST_URTI_LAG}"], "max_psi": psi.reindex(holdout_X.index)})
-    h["ridge_weather"], _, cuts = walk_forward(df, holdout_X, FEATURE_COLS)
+    h[FINAL_MODEL], _, cuts = walk_forward(df, holdout_X, *EVAL_MODELS[FINAL_MODEL])
     h = h.join(cuts)
     h["group"] = label_weeks(h["max_psi"], h["week_end"])
 
@@ -125,11 +125,11 @@ if __name__ == "__main__":
     # Tiers: Day 1 rule, unchanged
     low, high = actual_cutoffs(published(df, TEST_START)[TARGET])
     h["actual_tier"] = assign_tier(h["actual"], low, high).values
-    h["forecast_tier"] = assign_tier(h["ridge_weather"], h["low_cut"], h["high_cut"]).values
+    h["forecast_tier"] = assign_tier(h[FINAL_MODEL], h["low_cut"], h["high_cut"]).values
 
     print(f"Haze holdout: {len(h)} weeks ({h.index.min().date()} to {h.index.max().date()})\n")
-    cols = ["week_end", "max_psi", "group", "actual", "naive", "ridge_weather",
-            "ridge_weather_error", "ridge_weather_error_pctile", "actual_tier", "forecast_tier"]
+    cols = ["week_end", "max_psi", "group", "actual", "naive", FINAL_MODEL,
+            f"{FINAL_MODEL}_error", f"{FINAL_MODEL}_error_pctile", "actual_tier", "forecast_tier"]
     print(h[cols].round({c: 1 for c in h.select_dtypes("number").columns}).to_string())
     print("\nErrors = actual - forecast (positive = under-forecast)")
     print(group_summary(h, test).round(1).to_string())

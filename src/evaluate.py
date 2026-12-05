@@ -1,7 +1,8 @@
 """
 Walk-forward evaluation on the test split: each test week is forecast by a model refit on
-every earlier week, with alpha re-chosen each time. Saves results/results.csv and a
-residual plot. Run from the repo root after extract_environment.py.
+every week whose URTI was published by that Sunday (2 weeks back), with alpha re-chosen each time. Ridge either
+predicts URTI directly (level) or its change from the latest published week (Sprint Day 5), each with and without
+weather. Saves results/results.csv and a residual plot. Run from the repo root after extract_environment.py.
 """
 
 import sqlite3
@@ -12,35 +13,41 @@ import matplotlib
 matplotlib.use("Agg")  # save to file, no window
 import matplotlib.pyplot as plt
 
-from baseline import split, published, fit_ridge, NO_WEATHER_FEATURES
+from baseline import split, published, fit_ridge, fit_change, predict_level, NO_WEATHER_FEATURES
 from features import build_features, FEATURE_COLS, TARGET, LATEST_URTI_LAG
-from risk import LOW_PCT, HIGH_PCT
+from risk import LOW_PCT, HIGH_PCT, FINAL_MODEL
 
 RESULTS_PATH = Path("results/results.csv")
 FIGURE_PATH = Path("docs/figures/walk_forward_residuals.png")
 
-MODELS = {"ridge_no_weather": NO_WEATHER_FEATURES, "ridge_weather": FEATURE_COLS}
+# name: (features, predicts the change from the latest published week?)
+MODELS = {"ridge_no_weather": (NO_WEATHER_FEATURES, False), "ridge_weather": (FEATURE_COLS, False),
+          "ridge_change_no_weather": (NO_WEATHER_FEATURES, True), "ridge_change": (FEATURE_COLS, True)}
 NAMES = ["naive"] + list(MODELS)
-LABELS = {"naive": "Naive (latest published week)", "ridge_no_weather": "Ridge, no weather",
-          "ridge_weather": "Ridge, with weather"}
+LABELS = {"naive": "Naive (latest published week)", "ridge_no_weather": "Ridge level, no weather",
+          "ridge_weather": "Ridge level, with weather", "ridge_change_no_weather": "Ridge change, no weather",
+          "ridge_change": "Ridge change, with weather"}
+TOP_PANEL = ["naive", "ridge_weather", "ridge_change"]  # the forecast panel shows these; error panels show all
 
-# Reference palette slots 1-3 and chart ink (light mode)
-COLORS = {"naive": "#2a78d6", "ridge_no_weather": "#eb6834", "ridge_weather": "#1baf7a"}
+# Reference palette slots 1-5 and chart ink (light mode); the final model keeps the green used everywhere else
+COLORS = {"naive": "#2a78d6", "ridge_no_weather": "#eb6834", "ridge_weather": "#f2a600",
+          "ridge_change_no_weather": "#ee7fac", "ridge_change": "#1baf7a"}
 INK, INK_2, MUTED, GRID, BASELINE = "#0b0b0b", "#52514e", "#898781", "#e1e0d9", "#c3c2b7"
 
 # ---------- Walk-forward ----------
 
-def walk_forward(df, test, cols):
+def walk_forward(df, test, cols, change=False):
     """For each test week, refit on every week published by that Sunday (alpha re-chosen) and forecast it.
     Also returns that week's tier cut-offs: percentiles of the model's own fitted values on its training
     weeks, so the forecast is compared on the model's (shrunk) scale. Uses only data known that Sunday."""
+    fit = fit_change if change else fit_ridge
     preds, alphas, cuts = {}, {}, {}
     for week in test.index:
         train = published(df, week)
-        model = fit_ridge(train, cols)
-        preds[week] = model.predict(test.loc[[week], cols])[0]
+        model = fit(train, cols)
+        preds[week] = predict_level(model, test.loc[[week]], change)[0]
         alphas[week] = model.best_params_["ridge__alpha"]
-        cuts[week] = np.percentile(model.predict(train[cols]), [LOW_PCT, HIGH_PCT])
+        cuts[week] = np.percentile(predict_level(model, train, change), [LOW_PCT, HIGH_PCT])
     cuts = pd.DataFrame.from_dict(cuts, orient="index", columns=["low_cut", "high_cut"])
     return pd.Series(preds), pd.Series(alphas), cuts
 
@@ -70,16 +77,16 @@ def style(ax):
     ax.tick_params(colors=MUTED, labelcolor=INK_2, length=0)
 
 def plot_residuals(results, summary, path):
-    fig, axes = plt.subplots(4, 1, figsize=(10, 9), sharex=True,
-                             gridspec_kw={"height_ratios": [2, 1, 1, 1], "hspace": 0.45})
+    fig, axes = plt.subplots(len(NAMES) + 1, 1, figsize=(10, 11.5), sharex=True,
+                             gridspec_kw={"height_ratios": [2] + [1] * len(NAMES), "hspace": 0.5})
 
     ax = axes[0]
     ax.plot(results.index, results["actual"], color=INK, linewidth=2, label="Actual")
-    for name in NAMES:
+    for name in TOP_PANEL:
         ax.plot(results.index, results[name], color=COLORS[name], linewidth=1.5, label=LABELS[name])
-    ax.set_title("Walk-forward forecasts vs actual URTI, test year", loc="left", color=INK, fontsize=12)
+    ax.set_title("Walk-forward forecasts vs actual URTI, test year", loc="left", color=INK, fontsize=12, pad=24)
     ax.set_ylabel("avg daily attendances", color=INK_2)
-    ax.legend(frameon=False, ncol=4, loc="upper left", bbox_to_anchor=(0, -0.08), fontsize=9, labelcolor=INK_2)
+    ax.legend(frameon=False, ncol=4, loc="lower left", bbox_to_anchor=(0, 1.0), fontsize=9, labelcolor=INK_2)
     style(ax)
 
     # Errors share one y-scale so the three panels compare directly
@@ -108,8 +115,8 @@ if __name__ == "__main__":
     results = pd.DataFrame({"week_end": test["week_end"], "actual": test[TARGET],
                             "naive": test[f"urti_lag{LATEST_URTI_LAG}"]})
     alphas, cuts = {}, {}
-    for name, cols in MODELS.items():
-        results[name], alphas[name], cuts[name] = walk_forward(df, test, cols)
+    for name, (cols, change) in MODELS.items():
+        results[name], alphas[name], cuts[name] = walk_forward(df, test, cols, change)
 
     summary = summarise(results)
     print(f"Walk-forward over {len(results)} test weeks ({results.index.min().date()} to {results.index.max().date()})\n")
@@ -123,6 +130,8 @@ if __name__ == "__main__":
     print(f"\nFinal model (lowest walk-forward MAE, rule in decisions.md): {winner}")
 
     final = {label: name for name, label in LABELS.items()}[winner]
+    if final != FINAL_MODEL:
+        print(f"Warning: {final} now has the lowest MAE, but risk.py, haze.py and forecast.py use {FINAL_MODEL}")
     out = results.join(cuts[final]).reset_index()  # risk.py tiers the final model's forecasts with these
     out[["actual"] + NAMES + ["low_cut", "high_cut"]] = out[["actual"] + NAMES + ["low_cut", "high_cut"]].round(1)
     for col in ["week_start", "week_end"]:

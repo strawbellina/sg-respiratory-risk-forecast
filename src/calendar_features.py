@@ -31,7 +31,12 @@ HOLIDAY_RANGES = [
     ("2026-03-14", "2026-03-23"),   # incl. 23 Mar day off in lieu
     ("2026-05-30", "2026-06-28"),
     ("2026-09-05", "2026-09-13"),
-    ("2026-11-21", "2026-12-31"),   # year-end break (Term 4 ends Fri 20 Nov)
+    ("2026-11-21", "2027-01-03"),   # year-end break (Term 4 ends Fri 20 Nov); school reopens Mon 4 Jan 2027
+    # 2027 (MOE school calendar 2027; P2-6 start Tue 5 Jan, a day after P1, treated as reopening on 4 Jan)
+    ("2027-03-13", "2027-03-21"),
+    ("2027-05-29", "2027-06-27"),
+    ("2027-09-04", "2027-09-12"),
+    ("2027-11-20", "2027-12-31"),   # year-end break (Term 4 ends Fri 19 Nov)
 ]
 
 SINGLE_DAYS = [
@@ -76,12 +81,24 @@ SINGLE_DAYS = [
     "2026-08-10",                   # National Day day off in lieu
     "2026-09-04",                   # Teachers' Day
     "2026-11-09",                   # Deepavali day off in lieu (8 Nov is a Sunday)
+    # 2027 (weekend holidays and those inside vacations change nothing, so only their weekday days off are listed;
+    # Children's Day is primary-only and left out, as in earlier years)
+    "2027-02-08", "2027-02-09",     # Chinese New Year public holiday in lieu + school day off in lieu
+    "2027-03-10",                   # Hari Raya Puasa
+    "2027-03-26",                   # Good Friday
+    "2027-05-03",                   # Labour Day school day off in lieu (1 May is a Saturday)
+    "2027-05-17",                   # Hari Raya Haji
+    "2027-05-20",                   # Vesak Day
+    "2027-07-05",                   # Youth Day school holiday
+    "2027-08-09", "2027-08-10",     # National Day + day after
+    "2027-09-03",                   # Teachers' Day
+    "2027-10-28",                   # Deepavali
 ]
 
 # Weeks outside this range get NaN rather than a silent 0.
-# Extend both lists with MOE's 2027 calendar before using weeks after 31 Dec 2026.
+# Extend both lists with MOE's 2028 calendar before using weeks after 31 Dec 2027.
 CALENDAR_START = pd.Timestamp("2022-11-19")
-CALENDAR_END = pd.Timestamp("2026-12-31")
+CALENDAR_END = pd.Timestamp("2027-12-31")
 
 CLOSED_DAYS = set(pd.to_datetime(SINGLE_DAYS))
 for start, end in HOLIDAY_RANGES:

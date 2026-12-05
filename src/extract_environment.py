@@ -187,23 +187,49 @@ def build_aggregates(conn):
 
 # ---------- Main ----------
 
+METRICS = {
+    "rainfall": ("rainfall", extract_rainfall_rows, "raw_rainfall", "avg_rainfall"),
+    "temperature": ("air-temperature", extract_temp_rows, "raw_temperature", "avg_temp"),
+    "humidity": ("relative-humidity", extract_humidity_rows, "raw_humidity", "avg_humidity"),
+    "psi": ("psi", extract_daily_psi, "raw_psi", "avg_psi"),
+}
+GROUPS = {"weather": ["rainfall", "temperature", "humidity"], "psi": ["psi"], "all": list(METRICS)}
+
+def parse_args():
+    import argparse
+    yesterday = date.today() - timedelta(days=1)
+    p = argparse.ArgumentParser(
+        description="Backfill data.gov.sg readings into data/environment.db, then rebuild the daily tables. "
+                    "Days already in the database are skipped, so overlapping ranges are safe.")
+    p.add_argument("--end", type=date.fromisoformat, default=yesterday,
+                   help="last day to fetch, YYYY-MM-DD (default: yesterday)")
+    p.add_argument("--start", type=date.fromisoformat, default=None,
+                   help="first day to fetch, YYYY-MM-DD (default: 13 days before --end)")
+    p.add_argument("--metrics", choices=list(GROUPS), default="all",
+                   help="weather = rainfall, temperature, humidity (all the forecast needs); psi; or all (default)")
+    args = p.parse_args()
+    args.start = args.start or args.end - timedelta(days=13)
+    # A day is skipped once it has any rows, so fetching today would store it half-finished for good
+    if args.end >= date.today():
+        p.error("--end must be before today: a day still in progress would be saved incomplete and never refetched")
+    return args
+
 if __name__ == "__main__":
+    # Weekly routine (Sunday): python src/extract_environment.py          -> last 2 weeks to yesterday, all metrics
+    # History rebuild:          python src/extract_environment.py --start 2023-01-01 --end 2026-11-28
+    args = parse_args()
     conn = sqlite3.connect("data/environment.db")
     create_tables(conn)  # safe to call every run — CREATE TABLE IF NOT EXISTS only
 
-    end_date = date(2026, 11, 25)
-    start_date = date(2026, 9, 10)  # haze-period refresh; history from 2023-01-01 is already loaded
+    for name in GROUPS[args.metrics]:
+        endpoint, extract_fn, table, col = METRICS[name]
+        print(f"\n{name}: {args.start} to {args.end}")
+        backfill_metric(conn, endpoint, extract_fn, table, col, args.start, args.end)
 
-    # Uncomment whichever metrics to backfill
-    # Already-completed dates are skipped automatically.
-    # backfill_metric(conn, "rainfall", extract_rainfall_rows, "raw_rainfall", "avg_rainfall", start_date, end_date)
-    # backfill_metric(conn, "air-temperature", extract_temp_rows, "raw_temperature", "avg_temp", start_date, end_date)
-    # backfill_metric(conn, "relative-humidity", extract_humidity_rows, "raw_humidity", "avg_humidity", start_date, end_date)
-    # backfill_metric(conn, "psi", extract_daily_psi, "raw_psi", "avg_psi", start_date, end_date)
-
-    # Only rebuild aggregates once ALL 4 raw tables have full 365-day coverage,
-    # otherwise the JOIN in weather_psi will silently drop any day missing from one table.
+    # Rebuilt from raw_* every run. weather_psi inner-joins all four metrics, so a day missing from any one
+    # is left out there; features.py builds weather from the daily tables instead, so PSI gaps don't matter.
     build_aggregates(conn)
-    
-    conn.execute("SELECT COUNT(*) FROM weather_psi").fetchone()
+    for table in ["daily_rainfall", "daily_temperature", "daily_humidity", "daily_psi"]:
+        n, last = conn.execute(f"SELECT COUNT(*), MAX(date) FROM {table}").fetchone()
+        print(f"{table}: {n} days, latest {last}")
     conn.close()

@@ -1,6 +1,7 @@
 """
 Feature engineering: one row per bulletin week with URTI lags 2-3, weather lags 1-2, seasonal
-terms and school closures. Saved to the weekly_features table for modelling.
+terms and school closures. The scripts call build_features() directly; running this file also saves the
+weekly_features table, for inspecting the features in SQL.
 Run from the repo root after extract_environment.py.
 """
 
@@ -26,37 +27,36 @@ FEATURE_COLS = (
 # ---------- Loading ----------
 
 def load_weekly(conn):
-    """Every URTI week, with weather where all 7 days have rainfall, temperature and humidity.
-    Built from the daily tables rather than weekly_merged, so missing PSI days don't drop a week."""
-    df = pd.read_sql(f"""
+    """Every Sun-Sat week from the first URTI week to the latest week with URTI or full weather.
+    Weather is kept where all 7 days have rainfall, temperature and humidity, including recent weeks whose
+    URTI isn't published yet (needed as lags for a live forecast). Built from the daily tables rather than
+    weekly_merged, so missing PSI days don't drop a week."""
+    weather = pd.read_sql("""
         WITH daily AS (
             SELECT r.date, r.daily_total_rainfall, t.daily_avg_temp, h.daily_avg_humidity
             FROM daily_rainfall r
             JOIN daily_temperature t ON t.date = r.date
             JOIN daily_humidity h    ON h.date = r.date
-        ),
-        weekly_weather AS (
-            SELECT u.week_start,
-                   ROUND(SUM(d.daily_total_rainfall), 2) AS total_rainfall,
-                   ROUND(AVG(d.daily_avg_temp), 2)       AS avg_temp,
-                   ROUND(AVG(d.daily_avg_humidity), 2)   AS avg_humidity
-            FROM urti_cases u
-            JOIN daily d ON d.date BETWEEN u.week_start AND u.week_end
-            GROUP BY u.week_start
-            HAVING COUNT(d.date) = 7
         )
-        SELECT u.week_start,
-               u."Acute Upper Respiratory Tract infections" AS {TARGET},
-               {", ".join(f"w.{col}" for col in WEATHER_COLS)}
-        FROM urti_cases u
-        LEFT JOIN weekly_weather w ON w.week_start = u.week_start
-        ORDER BY u.week_start
+        SELECT date(date, '-' || strftime('%w', date) || ' days') AS week_start,  -- the Sunday of each date
+               ROUND(SUM(daily_total_rainfall), 2) AS total_rainfall,
+               ROUND(AVG(daily_avg_temp), 2)       AS avg_temp,
+               ROUND(AVG(daily_avg_humidity), 2)   AS avg_humidity
+        FROM daily
+        GROUP BY week_start
+        HAVING COUNT(date) = 7
+    """, conn, parse_dates=["week_start"]).set_index("week_start")
+
+    urti = pd.read_sql(f"""
+        SELECT week_start, "Acute Upper Respiratory Tract infections" AS {TARGET}
+        FROM urti_cases
     """, conn, parse_dates=["week_start"]).set_index("week_start")
 
     # Reindex onto a full weekly calendar so shift(k) always means k weeks back,
     # even if a bulletin week were ever missing.
-    full = pd.date_range(df.index.min(), df.index.max(), freq="W-SUN", name="week_start")
-    return df.reindex(full)
+    full = pd.date_range(urti.index.min(), max(urti.index.max(), weather.index.max()),
+                         freq="W-SUN", name="week_start")
+    return urti.reindex(full).join(weather[WEATHER_COLS])
 
 # ---------- Features ----------
 

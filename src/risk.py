@@ -16,12 +16,14 @@ TIERS = ["low", "medium", "high"]
 
 # Polyclinic consultation fee per visit, SingHealth Polyclinics "Charges & Payment" (checked 2026-11-27):
 # https://polyclinic.singhealth.com.sg/clinic-visit/charges-and-payment
-# Consultation only (no medication), so the cost is a lower bound.
-COST_PER_VISIT = {"citizen": 19.60, "full": 90.36}  # subsidised citizen fee; non-resident fee ≈ unsubsidised cost
+# Cost uses the non-resident fee as the full (unsubsidised) cost of a visit to the system, since the subsidy is
+# still paid by someone (Sprint Day 5; Day 1 showed both fees as a range). Consultation only, so a lower bound.
+COST_PER_VISIT = 90.36
+CITIZEN_FEE = 19.60  # what a subsidised citizen pays of that, shown for context only
 
 RESULTS_PATH = Path("results/results.csv")
 RISK_PATH = Path("results/risk.csv")
-FINAL_MODEL = "ridge_weather"
+FINAL_MODEL = "ridge_change"  # lowest walk-forward MAE (evaluate.py); predicts the change, see decisions.md Day 5
 
 # ---------- Tiers ----------
 
@@ -53,12 +55,11 @@ def evaluate_high_tier(is_high, flagged, score):
 # ---------- Capacity / cost ----------
 
 def capacity_cost(forecast, typical):
-    """Extra visits in the week above a typical week (training median), and their cost range.
+    """Extra visits in the week above a typical week (training median), and their full cost.
     URTI is average daily attendances, so x 7 gives the weekly total. Quieter weeks count as 0 extra."""
     extra_daily = (forecast - typical).clip(lower=0)
     out = pd.DataFrame({"extra_daily_visits": extra_daily, "extra_weekly_visits": extra_daily * 7})
-    for name, fee in COST_PER_VISIT.items():
-        out[f"extra_cost_{name}"] = out["extra_weekly_visits"] * fee
+    out["extra_cost"] = out["extra_weekly_visits"] * COST_PER_VISIT
     return out
 
 # ---------- Main ----------
@@ -82,9 +83,9 @@ if __name__ == "__main__":
     is_high = r["actual_tier"] == "high"
 
     scores = {
-        "Ridge, with weather (own-scale cut-offs)": evaluate_high_tier(
+        "Final model (own-scale cut-offs)": evaluate_high_tier(
             is_high, r["forecast_tier"] == "high", r[FINAL_MODEL]),
-        "Ridge, with weather (fixed URTI cut-off)": evaluate_high_tier(
+        "Final model (fixed URTI cut-off)": evaluate_high_tier(
             is_high, r[FINAL_MODEL] > high, r[FINAL_MODEL]),
         "Naive (fixed URTI cut-off)": evaluate_high_tier(is_high, r["naive"] > high, r["naive"]),
     }
@@ -102,8 +103,7 @@ if __name__ == "__main__":
     num = out.select_dtypes("number").columns
     out[num] = out[num].round(1)
     print(f"\nForecast extra visits over the test year: {cost['extra_weekly_visits'].sum():,.0f}, "
-          f"cost ${cost['extra_cost_citizen'].sum():,.0f} (citizen fee) to "
-          f"${cost['extra_cost_full'].sum():,.0f} (full fee)")
+          f"full cost ${cost['extra_cost'].sum():,.0f} at ${COST_PER_VISIT:.2f} a visit")
 
     out.index = out.index.date
     out["week_end"] = out["week_end"].dt.date

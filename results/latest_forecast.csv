@@ -1,0 +1,2 @@
+week_start,week_end,forecast,tier,err_p10,err_p90,likely_low,likely_high,tier_low_cut,tier_high_cut,urti_low,urti_high,typical_week,latest_urti_week,train_weeks,extra_daily_visits,extra_weekly_visits,extra_cost
+2026-11-29,2026-12-05,2712.0,medium,-100.4,242.2,2611.6,2954.1,2585.2,2760.0,2499.8,2779.5,2499.8,2026-11-15,199,212.2,1485.3,134207.8

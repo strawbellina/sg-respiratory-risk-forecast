@@ -34,7 +34,7 @@ Rules for the 2-hour weeks:
  
 ### Phase 2: Modeling (2 hrs/week)
  
-**Oct 12 – Oct 18: Feature engineering.** `src/features.py` and `src/calendar_features.py`: URTI and weather lags 1–2, seasonal terms (sin/cos of week of year), `school_closed_days`. PSI excluded. Reindex onto a full weekly calendar before shifting so lags stay aligned across dropped weeks. Write the split dates and the haze-week rule into `decisions.md` before any modelling.
+**Oct 12 – Oct 18: Feature engineering.** `src/features.py` and `src/calendar_features.py`: URTI and weather lags 1–2, seasonal terms (sin/cos of day of year), `school_closed_days`. PSI excluded. Reindex onto a full weekly calendar before shifting so lags stay aligned across dropped weeks. Write the split dates and the haze-week rule into `decisions.md` before any modelling.
  
 **Oct 19 – Oct 25: Baseline.** Chronological split (train up to 2025-08-31, test 2025-09-07 to 2026-09-05). Compare a naive "same as last week" forecast against ridge regression with and without weather. Three MAE numbers, pipeline running start to finish.
  
@@ -73,9 +73,15 @@ Cutting in this order, not randomly:
 ## Definition of done
  
 - [x] Extraction script runs and produces a clean merged dataset
-- [ ] At least one trained, evaluated forecasting model
-- [ ] Forecast translated into a risk/cost number with a stated assumption
-- [ ] Dashboard showing historical data and current forecast
-- [ ] README with problem statement, architecture, setup steps, and limitations
-- [ ] Commit history showing weekly progress, not one final upload
-- [ ] Bonus: haze case study comparing forecast errors during the Oct 2026 haze
+- [x] At least one trained, evaluated forecasting model
+- [x] Forecast translated into a risk/cost number with a stated assumption
+- [x] Dashboard showing historical data and current forecast
+- [x] README with problem statement, architecture, setup steps, and limitations
+- [x] Commit history showing weekly progress, not one final upload
+- [x] Bonus: haze case study comparing forecast errors during the Oct 2026 haze
+
+## Outcome (Nov 28, 2026)
+
+Finished in the sprint, with every Definition of done item met, including the haze case study. Deploying the
+dashboard was cut from the sprint (local setup is documented instead) and is listed as future work. Results are
+in the [README](../README.md); the reasoning behind every decision is in [decisions.md](decisions.md).

@@ -23,6 +23,7 @@ TEST_START = "2025-09-07"
 TEST_END = "2026-09-05"
 
 ALPHAS = np.logspace(-2, 3, 30)
+LAG = f"urti_lag{LATEST_URTI_LAG}"  # the latest published URTI week
 
 # ---------- Split ----------
 
@@ -48,6 +49,16 @@ def fit_ridge(train, cols):
         scoring="neg_mean_absolute_error",
     )
     return model.fit(train[cols], train[TARGET])
+
+def fit_change(train, cols):
+    """'Predict the change' (Sprint Day 5): ridge on URTI minus the latest published week, so the penalty pulls
+    forecasts towards that week instead of the training average. Convert back to URTI with predict_level()."""
+    return fit_ridge(train.assign(**{TARGET: train[TARGET] - train[LAG]}), cols)
+
+def predict_level(model, X, change):
+    """URTI forecasts for the rows of X; a change model's output is added to the latest published week."""
+    pred = model.predict(X[model.feature_names_in_])
+    return X[LAG].to_numpy() + pred if change else pred
 
 # ---------- Main ----------
 

@@ -1,3 +1,10 @@
+"""
+Builds weekly_merged: one row per bulletin week (Sun-Sat) with URTI and weekly PSI and weather, keeping only weeks
+where all 7 days have all four metrics. Used by the EDA notebook and by the haze rule (max_psi > 100, see
+decisions.md). The model uses features.py instead, which doesn't drop weeks for missing PSI days.
+Run from the repo root after extract_environment.py and notebook 01.
+"""
+
 import sqlite3
 
 def build_weekly(conn):
