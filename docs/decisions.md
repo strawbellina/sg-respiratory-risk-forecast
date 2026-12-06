@@ -700,3 +700,43 @@ git-ignored and local. `requirements.txt` was trimmed from a full `pip freeze` (
 ones) to the 9 packages the project imports, and checked in a fresh environment before deploying. Updates are
 not automatic: after each Sunday's run, pushing the updated CSVs makes the app reload. Automating the weekly run
 stays in Future work.
+
+# Sprint Day 7 (Dec 6): dashboard redesigned for planners (app.py, .streamlit/config.toml, src/forecast.py)
+
+### Decision: the dashboard is written for polyclinic and hospital operations planners
+The first version was dense and used data-science terms (MAE, walk-forward, naive benchmark, ROC AUC). It now leads
+with what a planner needs, and moves the method into collapsed sections:
+- **This week:** a tier with an icon and word (never colour alone), the expected patients a day and likely range,
+  and a "What to do" box per tier (from the README's planner table). It advises planning towards the top of the
+  range, because the forecast runs a little low in most weeks.
+- **How far can you trust it?** Four lines: usually within about 4%; leans low (too low in about 2 of 3 weeks);
+  the range held in 8 of 10 test weeks and 5 of 10 since; slow to spot the start of a surge (2-week delay).
+- **History chart:** the last 12 months by default, one-line caption.
+- **During haze:** rewritten as advice. The forecast can't see haze, was too low in 6 of 7 haze weeks by about 160
+  a day (about 3× its usual shortfall), so treat it as a minimum while PSI is above 100. Caveats (flu season, the
+  subsidy) kept in a caption.
+- **Collapsed:** busy-week warnings in plain words, how it works, assumptions and limitations.
+All numbers in the text are computed from the results files, so they update with the data.
+
+### Decision: automatic haze alert
+`forecast.py` now saves the highest daily PSI in the week before the forecast week (the haze rule's measure), the
+number of days with PSI, and `haze_alert` (above 100). The dashboard shows a warning at the top when it's set.
+Checked against the haze episode: the week of 11–17 Oct gives 188.3, matching the case study. The alert path was
+tested with a temporary copy of the data.
+
+### Decision: theme
+`.streamlit/config.toml` sets Inter (Google Fonts, falling back to the default sans-serif) with calmer heading
+sizes, for readability.
+
+### Revision: layout built on dashboard design principles (same day)
+The first redesign was still too dense, with small type and little visual hierarchy. Revised using common
+dashboard guidance (5-second test, important numbers big and at the top, one job per colour, details on demand):
+- **Above the fold, only what a planner acts on:** a hero card (tier word and icon, a very large expected-patients
+  number, "plan for up to" the top of the range, and the action), three cards with context (+/− vs a typical
+  week, extra patients, extra cost), and one reading note (runs a little low; can miss a surge's first week;
+  treat as a minimum during haze).
+- **Details in tabs:** History, Haze case study, How reliable is it?, Method.
+- **Type:** base text 18px, a larger title, the forecast number about 4× body size; secondary text grey.
+- **Colour:** tier colours only on the hero card and always with the word; teal for the forecast everywhere;
+  red only for the haze alert.
+- **Removed:** heading link icons (Streamlit adds them to every heading) and the developer menu for viewers.

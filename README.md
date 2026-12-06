@@ -115,7 +115,12 @@ The 2026 transboundary haze was held out from the start to answer three question
 
 **Caveats:** influenza season overlapped the haze and the bulletin has no flu series; MOH's Haze Subsidy Scheme (12 Oct – 11 Nov) cut polyclinic fees for haze-related conditions mid-episode; and this is a single 10-week episode, so the results are descriptive. Haze week = weekly max of daily PSI above 100 (NEA's "Unhealthy" band), defined before the haze data was seen.
 
-**Next step this supports:** add a haze flag, or PSI above 100 as a feature, so the forecast and tier rise during haze.
+**Why PSI isn't added as a feature yet.** A haze flag (PSI above 100) is the natural next step, but it was deliberately left out for now:
+- **Too little to learn from:** one episode of 7 haze weeks, overlapping a large flu wave (91% of positive flu samples in October were H1N1) and MOH's fee subsidy, so the model couldn't separate haze from flu or the subsidy.
+- **It would remove the only test:** the 2026 haze is the one unseen haze period. Training on it would leave nothing to check the flag against, and it would look perfect on the weeks it was fitted to.
+- **It changes nothing in normal weeks:** the flag is 0 almost all the time, so it only matters in the next haze, where its effect is least certain.
+
+Instead, the dashboard shows an automatic **haze alert** when last week's PSI went above 100 and tells planners to treat the forecast as a minimum. When another haze episode happens, the flag can be trained on 2026 and tested on the new one.
 
 ## Dashboard
 
@@ -223,8 +228,15 @@ Weather and air quality don't cause infection directly; the virus does. But they
 
 ## Future work
 
-- Add a haze flag or PSI above 100 as a feature, using the 2026 episode as evidence.
-- Reduce the remaining low lean, which comes from the 2 weeks of URTI not yet published; an earlier signal for those weeks would help most.
+**More data vs new features.** The model is refit every week, so each newly published week adds one more training example. That refines the effects it already models, but slowly (one week is about 0.5% more data). The current features carry real signal: with weather the model is 20% more accurate than without it (113 vs 142). The remaining error, though, comes from things no current feature measures, and closing it needs new inputs rather than more weeks:
+
+| Gap | Evidence | New input that could close it |
+|---|---|---|
+| The 2 weeks of URTI not yet published | the largest identifiable part of the error: it correlates 0.63 with how much URTI moved in those 2 weeks, and both the model and naive miss the starts of waves | an earlier illness signal, such as search trends for fever or cough, pharmacy sales or school absences |
+| Haze | under-forecast about 3× more than usual in the 2026 haze; PSI isn't an input | a haze flag (PSI above 100), after the next episode: train on 2026, test on the new one (see [Haze case study](#haze-case-study-sepoct-2026)) |
+| Which viruses are circulating | weather and season only hint at flu waves | flu positivity from the same CDA bulletin (e.g. 23% of samples in late Nov 2026); it explains waves but comes with the same 2-week delay |
+
+Also:
 - Automate weekly bulletin ingestion (the PDFs are released before the Excel).
 
 Full reasoning, rules fixed in advance and caveats: [docs/decisions.md](docs/decisions.md).

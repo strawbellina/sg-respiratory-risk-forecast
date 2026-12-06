@@ -19,6 +19,7 @@ import pandas as pd
 from baseline import published, fit_change, predict_level, TEST_START
 from features import load_weekly, add_features, build_features, FEATURE_COLS, TARGET, LATEST_URTI_LAG
 from risk import assign_tier, actual_cutoffs, capacity_cost, LOW_PCT, HIGH_PCT, FINAL_MODEL
+from haze import HAZE_PSI
 
 FORECAST_PATH = Path("results/latest_forecast.csv")
 HISTORY_PATH = Path("results/urti_history.csv")
@@ -44,13 +45,21 @@ def update_log(log, row, actuals):
     log["naive_error"] = log["actual"] - log["naive"]
     return log
 
+def last_week_psi(conn, week):
+    """Highest daily PSI in the week before the forecast week (the haze rule's measure, see haze.py), and how
+    many of its 7 days have PSI. The dashboard shows a haze alert when it's above HAZE_PSI."""
+    start, end = (week - pd.Timedelta(weeks=1)).date(), (week - pd.Timedelta(days=1)).date()
+    return conn.execute("SELECT MAX(daily_avg_psi), COUNT(*) FROM daily_psi WHERE date BETWEEN ? AND ?",
+                        (start.isoformat(), end.isoformat())).fetchone()
+
 if __name__ == "__main__":
     conn = sqlite3.connect("data/environment.db")
     raw = load_weekly(conn)
     df = build_features(conn)
+    week = forecast_week(raw)
+    psi_max, psi_days = last_week_psi(conn, week)
     conn.close()
 
-    week = forecast_week(raw)
     raw = raw.reindex(pd.date_range(raw.index.min(), week, freq="W-SUN", name="week_start"))
     week_row = add_features(raw).loc[[week]]
     X = week_row[FEATURE_COLS]
@@ -79,6 +88,8 @@ if __name__ == "__main__":
         "tier_low_cut": round(low_cut, 1), "tier_high_cut": round(high_cut, 1),
         "urti_low": round(low, 1), "urti_high": round(high, 1), "typical_week": round(base.median(), 1),
         "latest_urti_week": train.index.max().date(), "train_weeks": len(train),
+        "psi_last_week_max": psi_max, "psi_last_week_days": psi_days,
+        "haze_alert": bool(psi_max is not None and psi_max > HAZE_PSI),
         **cost.round(1).to_dict(),
     }])
     FORECAST_PATH.parent.mkdir(parents=True, exist_ok=True)

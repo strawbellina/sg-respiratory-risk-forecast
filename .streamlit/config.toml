@@ -1,0 +1,13 @@
+# Dashboard theme: larger, highly legible text with a clear size hierarchy, one accent colour (the forecast teal)
+[theme]
+base = "light"
+font = "Inter:https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap, sans-serif"
+baseFontSize = 18
+headingFontSizes = ["2.6rem", "1.6rem", "1.25rem", "1.1rem"]
+headingFontWeights = [700, 650, 600, 600]
+primaryColor = "#0f9b6c"
+baseRadius = "medium"
+
+[client]
+# Viewers see a clean page: no developer menu
+toolbarMode = "viewer"
