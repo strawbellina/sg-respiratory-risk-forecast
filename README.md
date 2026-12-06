@@ -8,7 +8,7 @@ Singapore's polyclinics learn how many patients came in with acute upper respira
 
 ## Key findings
 
-- **Weather helps, modestly.** Tested week by week over a full year (52 weeks), the model was off by **113 attendances a day on average (4.1%)**, **20% better** than repeating the latest published week (141). Without weather the same model was no better than that (142). It also stayed ahead on the 10 later weeks it had never seen, a period that included the haze (203 vs 258). Suggestive rather than conclusive: one test year, and the gain isn't statistically clear-cut.
+- **Weather helps, modestly.** Tested week by week over a full year (52 weeks), the model was off by **113 attendances a day on average (about 4% of typical volume)**, **20% better** than repeating the latest published week (141). Without weather the same model was no better than that (142). It also stayed ahead on the 10 later weeks it had never seen, a period that included the haze (203 vs 258). Suggestive rather than conclusive: one test year, and the gain isn't statistically clear-cut.
 - **The risk tier is usable.** The high-risk tier caught **9 of 14** busy weeks with **2 false alarms** (naive: 9 of 14 with 5).
 - **Haze is a blind spot worth flagging.** PSI wasn't a model input because 2023–2025 had no haze. During the Sep–Oct 2026 haze the model under-forecast by **about 3 times its usual amount**, URTI rose with PSI (correlation 0.75) and so did the model's error (0.74), consistent with MOH's reported ~25% rise in haze-related polyclinic attendances. One episode, overlapping flu season, so this is evidence of a link, not proof of cause.
 
