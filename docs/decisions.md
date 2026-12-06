@@ -740,3 +740,18 @@ dashboard guidance (5-second test, important numbers big and at the top, one job
 - **Colour:** tier colours only on the hero card and always with the word; teal for the forecast everywhere;
   red only for the haze alert.
 - **Removed:** heading link icons (Streamlit adds them to every heading) and the developer menu for viewers.
+
+### Revision: redundancy removed, FAQ instead of reliability and method tabs (same day)
+A reader-first pass found repeated or competing information:
+- **Main card:** "plan for up to 2,878" and "likely range 2,535 – 2,878" repeated the same number; now one line,
+  "Likely 2,535 – 2,878 · plan for the top end".
+- **Cards:** "+136 a day vs typical" and "952 extra patients this week" were the same fact (136 × 7), so they are
+  merged, leaving two cards (extra patients, extra cost). Each also shows the figure at the top of the range,
+  labelled with the daily number it comes from ("up to 2,647 if demand reaches 2,878 a day"), so it matches the
+  advice to plan for the top end and isn't confused with patients a day.
+- **Reading note:** cut to what isn't said elsewhere above the fold (the surge blind spot and the haze rule).
+- **"How reliable is it?" and "Method" tabs** overlapped each other and the note; replaced by a **Common
+  questions** section of 10 click-to-open questions. The busy-weeks table became one sentence (9 of 14 caught,
+  2 false alarms, against 9 with 5 for repeating the latest week); its precision column repeated the false alarms.
+- **No search box:** 10 one-line questions scan faster than a search control, and the browser's find works.
+- **README:** the busy-week cut-off is shown as 2,780 (exact value 2,779.5), matching the dashboard.

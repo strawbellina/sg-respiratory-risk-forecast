@@ -114,30 +114,32 @@ st.markdown(f"""
   <div class="hero-tier">{icon}&nbsp; {word}</div>
   <div class="hero-week">This week · {wk}</div>
   <div class="hero-num">{n(latest.forecast)}<span>patients a day expected</span></div>
-  <div class="hero-range">Plan for up to <b>{n(latest.likely_high)}</b> &nbsp;·&nbsp; likely range
-       {n(latest.likely_low)} – {n(latest.likely_high)}</div>
+  <div class="hero-range">Likely <b>{n(latest.likely_low)} – {n(latest.likely_high)}</b> &nbsp;·&nbsp;
+       plan for the top end</div>
   <div class="hero-action">▶ {action}</div>
 </div>
 """, unsafe_allow_html=True)
 
-diff = latest.forecast - latest.typical_week
+# Extra load at the expected number and at the top of the range (the figure planners are told to plan for)
+top_weekly = max(latest.likely_high - latest.typical_week, 0) * 7
 cards = [
-    (f"{'+' if diff >= 0 else '−'}{n(abs(diff))}", f"a day {'above' if diff >= 0 else 'below'} a typical week "
-                                                   f"({n(latest.typical_week)})"),
-    (n(latest.extra_weekly_visits), "extra patients this week"),
-    (f"&#36;{latest.extra_cost / 1000:,.0f}k", "extra consultation cost this week"),
+    (n(latest.extra_weekly_visits), f"extra patients this week vs a typical week ({n(latest.typical_week)} a day)"
+                                    f"<br><b>up to {n(top_weekly)} if demand reaches {n(latest.likely_high)} a day</b>"),
+    (f"&#36;{latest.extra_cost / 1000:,.0f}k", f"extra consultation cost this week<br><b>up to "
+                                              f"&#36;{top_weekly * COST_PER_VISIT / 1000:,.0f}k if demand reaches "
+                                              f"{n(latest.likely_high)} a day</b>"),
 ]
-for col, (num, label) in zip(st.columns(3, gap="medium"), cards):
+for col, (num, label) in zip(st.columns(2, gap="medium"), cards):
     col.markdown(f'<div class="kpi"><div class="kpi-num">{num}</div><div class="kpi-label">{label}</div></div>',
                  unsafe_allow_html=True)
 
 st.write("")
-st.info("**Reading this forecast:** it usually runs a little low and can miss the first week of a surge, so plan "
-        "towards the top of the range. **During haze (PSI above 100), treat it as a minimum.**", icon="ℹ️")
+st.info("It can miss the first week of a surge, because URTI figures arrive 2 weeks late. "
+        "**During haze (PSI above 100), treat it as a minimum.**", icon="ℹ️")
 
 # ---------- Details, one tab at a time ----------
 
-t_hist, t_haze, t_rel, t_method = st.tabs(["History", "Haze case study", "How reliable is it?", "Method"])
+t_hist, t_haze = st.tabs(["History", "Haze case study"])
 
 with t_hist:
     c_from, c_naive = st.columns([3, 2])
@@ -210,50 +212,65 @@ with t_haze:
                    "haze-related polyclinic visits over the same period.")
     h2.image("docs/figures/haze_case_study.png", width="stretch")
 
-with t_rel:
-    r1, r2 = st.columns(2, gap="large")
-    with r1:
-        st.subheader("Day to day", anchor=False)
-        st.markdown(f"""
-- **Usually close:** typically off by about {mape:.0f}% ({n(mae['model'])} patients a day).
-- **Leans a little low:** too low in about 2 of every 3 weeks, so plan towards the top of the range.
-- **The range** held in 8 of 10 weeks in testing, and {held.sum()} of the {len(held)} weeks since (a period that
-  included the haze).
-- **Slow to spot a new surge:** URTI figures arrive 2 weeks late, so the first 1–2 weeks of a wave are often missed.
-""")
-    with r2:
-        st.subheader("Warning about busy weeks", anchor=False)
-        is_high = risk["actual_tier"] == "high"
-        high_cut = latest.urti_high
-        rows = {
-            "This forecast": evaluate_high_tier(is_high, risk["forecast_tier"] == "high", risk[FINAL_MODEL]),
-            "Repeating the latest week": evaluate_high_tier(is_high, test["naive"] > high_cut, test["naive"]),
-        }
-        perf = pd.DataFrame(rows).T
-        perf["Busy weeks warned"] = perf.apply(lambda r: f"{r['caught']:.0f} of {r['high weeks']:.0f}", axis=1)
-        perf["False alarms"] = perf["false alarms"].astype(int)
-        perf["Right when it says high"] = (perf["precision"] * 100).round().astype(int).astype(str) + "%"
-        st.dataframe(perf[["Busy weeks warned", "False alarms", "Right when it says high"]], width="stretch")
-        st.caption(f"Tested over Sep 2025 – Aug 2026. A busy week is above {n(high_cut)} patients a day (the busiest "
-                   "20% of normal weeks). The 14 busy weeks came in 3 waves, so treat these as a guide.")
+# ---------- Common questions ----------
 
-with t_method:
-    st.markdown(f"""
-- **Data:** weekly polyclinic URTI figures from CDA's bulletin; NEA rainfall, temperature and humidity from
-  data.gov.sg. Only published, aggregated data, no patient records.
-- **Model:** ridge regression, refit every week. It predicts the change from the latest published week, using URTI
-  from 2–3 weeks ago, weather from the past 2 weeks, the time of year and school holidays.
-- **Tested the way it's used:** every past forecast used only data published by that Sunday. Over a full year it
-  was off by {n(mae['model'])} a day on average, against {n(mae['naive'])} for repeating the latest published week
-  ({(1 - mae['model'] / mae['naive']) * 100:.0f}% better). Without weather the same model did no better
-  ({n(mae['no_weather'])}).
-- **Weather link:** wetter, more humid and cooler weeks are followed 1–2 weeks later by more URTI: a modest
-  association, not a cause.
-- **Cost:** extra patients × \\${COST_PER_VISIT:.2f}, the full cost of a polyclinic consultation (non-resident fee);
-  a subsidised citizen pays \\${CITIZEN_FEE:.2f} of it. Consultation only, so a rough minimum.
-- **Limits:** counts visits, not infections; URTI is published 2 weeks late; one test year and one haze episode;
-  the newest weeks are provisional until CDA's yearly file catches up.
-""")
+is_high = risk["actual_tier"] == "high"
+high_cut = latest.urti_high
+ours = evaluate_high_tier(is_high, risk["forecast_tier"] == "high", risk[FINAL_MODEL])
+naive = evaluate_high_tier(is_high, test["naive"] > high_cut, test["naive"])
+
+FAQ = {
+    "How accurate is it?": f"""
+Typically off by about {mape:.0f}% ({n(mae['model'])} patients a day), tested week by week over a full year
+(Sep 2025 – Aug 2026). The likely range held in 8 of 10 weeks in that test, and in {held.sum()} of the {len(held)}
+weeks since, a period that included the haze.""",
+    "Why should I plan for the top of the range?": f"""
+The forecast leans a little low: it was below the actual number in about 2 of every 3 test weeks. The range is
+built from its past errors, so its top end allows for that lean.""",
+    "Why did it miss the start of a surge?": """
+CDA publishes each week's URTI figures about 5 days after the week ends, so on a Sunday the newest figure is
+2 weeks old. A surge that started in those 2 weeks is invisible to it, so the first 1–2 weeks of a wave are often
+missed.""",
+    "How good is it at warning about busy weeks?": f"""
+**It warned about {ours['caught']} of the {ours['high weeks']} busiest weeks, with {ours['false alarms']} false
+alarms.** Simply repeating the latest published week would have caught {naive['caught']}, with
+{naive['false alarms']} false alarms.
+
+A busy week is above {n(high_cut)} patients a day (the busiest 20% of normal weeks). The
+{ours['high weeks']} busy weeks came in 3 waves, so treat these numbers as a guide.""",
+    "What should I do during haze?": f"""
+Treat the forecast as a minimum. Air quality isn't one of its inputs, and in the 2026 haze it was too low in
+{(hz_err > 0).sum()} of {len(hz_err)} weeks, by about {n(hz_err.mean())} patients a day. A warning appears at the
+top of the page when last week's PSI went above 100. Details in the *Haze case study* tab.""",
+    "Where does the data come from?": """
+Weekly polyclinic URTI figures from the Communicable Diseases Agency's (CDA) Weekly Infectious Disease Bulletin,
+and NEA rainfall, temperature, humidity and PSI from data.gov.sg. Only published, aggregated data is used; no
+patient records.""",
+    "How does the model work?": f"""
+Ridge regression, refit every Sunday on all published weeks. It predicts how much URTI will change from the
+latest published week, using URTI from 2–3 weeks ago, weather from the past 2 weeks, the time of year and school
+holidays. Every past forecast was made with only the data available that Sunday. It was
+{(1 - mae['model'] / mae['naive']) * 100:.0f}% more accurate than simply repeating the latest published week
+({n(mae['model'])} vs {n(mae['naive'])} a day).""",
+    "Does weather really affect URTI?": f"""
+Modestly. Wetter, more humid and cooler weeks are followed 1–2 weeks later by more URTI, and without weather the
+same model was no better than repeating the latest week ({n(mae['no_weather'])} a day). It's an association, not a
+cause: circulating viruses and immunity drive much of the rest.""",
+    "How is the extra cost calculated?": f"""
+Extra patients × \\${COST_PER_VISIT:.2f}, the full cost of a polyclinic consultation (SingHealth Polyclinics'
+non-resident fee). A subsidised citizen pays \\${CITIZEN_FEE:.2f} of it; the rest is subsidy. Consultation only,
+no medicine, so it's a rough minimum.""",
+    "What are its limits?": """
+It counts polyclinic visits, not infections, so fees, holidays and care-seeking also move it. It was tested on one
+year and one haze episode, so the results are promising rather than proven; live weeks are logged and checked
+against a rule fixed in advance. The newest weeks come from CDA's weekly PDFs and are provisional until the yearly
+file catches up.""",
+}
+
+st.subheader("Common questions", anchor=False)
+for question, answer in FAQ.items():
+    with st.expander(question):
+        st.markdown(answer)
 
 st.markdown(f'<div class="foot">Data: CDA Weekly Infectious Disease Bulletin · NEA via data.gov.sg · '
             f'<a href="{REPO}">Method, code and decisions on GitHub</a></div>', unsafe_allow_html=True)

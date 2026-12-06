@@ -92,7 +92,7 @@ Weather coefficients match the EDA: wetter, more humid and cooler weeks are foll
 
 **Robustness: would a standard ML model do better?** Random forest and gradient boosting, under the same walk-forward and tuning, each predicting the level and the change, scored 115–127. None clearly beats ridge (113), and every model beats naive (141), so the result doesn't depend on choosing ridge. With 135 training weeks, the extra flexibility of trees doesn't pay off ([decisions.md](docs/decisions.md), Sprint Day 6).
 
-**Risk tiers.** Low below 2,500, medium 2,500–2,779, high above 2,779 (the 50th and 80th percentiles of training weeks). Because ridge's forecasts are shrunk (they vary less than actual URTI), each forecast is compared with the same percentiles of the model's own fitted values, which uses only data known on forecast day.
+**Risk tiers.** Low below 2,500, medium 2,500–2,780, high above 2,780 (the 50th and 80th percentiles of training weeks). Because ridge's forecasts are shrunk (they vary less than actual URTI), each forecast is compared with the same percentiles of the model's own fitted values, which uses only data known on forecast day.
 
 | High tier (14 high weeks) | Caught | False alarms | ROC AUC |
 |---|---|---|---|
