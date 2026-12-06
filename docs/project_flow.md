@@ -85,3 +85,7 @@ Cutting in this order, not randomly:
 Finished in the sprint, with every Definition of done item met, including the haze case study. Deploying the
 dashboard was cut from the sprint (local setup is documented instead) and is listed as future work. Results are
 in the [README](../README.md); the reasoning behind every decision is in [decisions.md](decisions.md).
+
+*Update (Dec 6, 2026): the dashboard was deployed after all, to Streamlit Community Cloud at
+[sg-urti-forecast.streamlit.app](https://sg-urti-forecast.streamlit.app). It reads the committed CSVs in `results/` and refreshes when they are pushed
+after each Sunday's run.*

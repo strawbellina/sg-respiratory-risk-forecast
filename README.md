@@ -4,6 +4,8 @@ Singapore's polyclinics learn how many patients came in with acute upper respira
 
 **Status:** ✅ Complete (Aug – Dec 2026). Live forecast updated weekly.
 
+**▶ Live dashboard: [sg-urti-forecast.streamlit.app](https://sg-urti-forecast.streamlit.app)** (if it has been idle, click "wake up" and allow about 30 seconds)
+
 ![Dashboard](docs/figures/dashboard.png)
 
 ## Key findings
@@ -14,7 +16,7 @@ Singapore's polyclinics learn how many patients came in with acute upper respira
 
 ## How a planner would use this
 
-The dashboard gives each Sunday's forecast in plain words, e.g. *"Expect a medium week: about 2,731 URTI attendances a day, most likely between 2,631 and 2,973."* An illustration of how the tier could be acted on:
+The dashboard gives each Sunday's forecast in plain words, e.g. *"Expect a medium week: about 2,712 URTI attendances a day, most likely between 2,612 and 2,954."* An illustration of how the tier could be acted on:
 
 | Tier | What it means | Possible response |
 |---|---|---|
@@ -117,7 +119,7 @@ The 2026 transboundary haze was held out from the start to answer three question
 
 ## Dashboard
 
-`app.py` shows the current week's forecast in plain words with a likely range (where the actual fell for 80% of test weeks; it held for 5 of the 10 weeks since, which included the haze), the risk tier, extra visits and cost; the URTI history with every walk-forward forecast and its range (naive benchmark optional); the weather–URTI relationship; tier performance; and the haze case study. It reads only the small CSVs in `results/`, so it runs without the database.
+Live at **[sg-urti-forecast.streamlit.app](https://sg-urti-forecast.streamlit.app)** (Streamlit Community Cloud), refreshed when the weekly CSVs are pushed. `app.py` shows the current week's forecast in plain words with a likely range (where the actual fell for 80% of test weeks; it held for 5 of the 10 weeks since, which included the haze), the risk tier, extra visits and cost; the URTI history with every walk-forward forecast and its range (naive benchmark optional); the weather–URTI relationship; tier performance; and the haze case study. It reads only the small CSVs in `results/`, so it runs without the database.
 
 ## Setup and run
 
@@ -224,7 +226,6 @@ Weather and air quality don't cause infection directly; the virus does. But they
 - Add a haze flag or PSI above 100 as a feature, using the 2026 episode as evidence.
 - Reduce the remaining low lean, which comes from the 2 weeks of URTI not yet published; an earlier signal for those weeks would help most.
 - Automate weekly bulletin ingestion (the PDFs are released before the Excel).
-- Deploy the dashboard to Streamlit Community Cloud for a public link.
 
 Full reasoning, rules fixed in advance and caveats: [docs/decisions.md](docs/decisions.md).
 

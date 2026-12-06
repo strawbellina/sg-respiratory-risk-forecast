@@ -692,3 +692,11 @@ becomes the published forecast and the model is reported as not having held up. 
 `forecast.py` records each one in `results/forecast_log.csv` with the naive forecast, and fills in the actual
 and both errors as CDA publishes them; it prints the live MAE so far. The first logged week is 29 Nov – 5 Dec
 (forecast 2,712, naive 2,749).
+
+### Deployment (Dec 6)
+The dashboard is live on Streamlit Community Cloud at [sg-urti-forecast.streamlit.app](https://sg-urti-forecast.streamlit.app). It needs no secrets:
+it reads only the small CSVs in `results/`, which are tracked, while `data/` (the database and raw bulletins) stays
+git-ignored and local. `requirements.txt` was trimmed from a full `pip freeze` (80 packages, including Mac-only
+ones) to the 9 packages the project imports, and checked in a fresh environment before deploying. Updates are
+not automatic: after each Sunday's run, pushing the updated CSVs makes the app reload. Automating the weekly run
+stays in Future work.
